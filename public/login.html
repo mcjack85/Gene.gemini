@@ -32,7 +32,7 @@
           <button id="tab-signup" aria-pressed="false">회원가입</button>
         </nav>
         <h2 id="heading">회원 로그인</h2>
-        <p id="detail">관리자 승인을 받은 계정으로 로그인하세요.</p>
+        <p id="detail">인증한 이메일과 비밀번호로 로그인하세요.</p>
         <form id="account" method="post" action="/api/auth/login">
           <label for="email">이메일</label>
           <input id="email" type="email" autocomplete="username" placeholder="name@example.com" required maxlength="254" autocapitalize="none" spellcheck="false">
@@ -54,7 +54,7 @@
         </form>
         <button id="resend" type="button">인증 메일 다시 받기</button>
         <div class="steps">
-          <span>이메일 인증</span><b aria-hidden="true">›</b><span>관리자 승인</span><b aria-hidden="true">›</b><span>로그인</span>
+          <span>이메일 인증</span><b aria-hidden="true">›</b><span>자동 승인</span><b aria-hidden="true">›</b><span>로그인</span>
         </div>
         <noscript>로그인하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
       </div>

@@ -16,8 +16,8 @@ function show(modeName) {
   el("tab-login").setAttribute("aria-pressed", String(mode === "login"));
   el("tab-signup").setAttribute("aria-pressed", String(signup));
   el("heading").textContent = signup ? "회원가입" : resend ? "인증 메일 재발송" : "회원 로그인";
-  el("detail").textContent = signup ? "이메일 인증을 마치면 관리자에게 승인 요청이 전달됩니다."
-    : resend ? "회원가입에 사용한 이메일 주소를 입력하세요." : "관리자 승인을 받은 계정으로 로그인하세요.";
+  el("detail").textContent = signup ? "이메일 인증을 마치면 가입이 자동 승인됩니다."
+    : resend ? "회원가입에 사용한 이메일 주소를 입력하세요." : "인증한 이메일과 비밀번호로 로그인하세요.";
   el("password-fields").hidden = password.disabled = resend;
   el("repeat").hidden = confirmPassword.disabled = !signup;
   confirmPassword.required = signup;
@@ -64,7 +64,7 @@ el("account").onsubmit = async event => {
       location.replace("/");
     } else {
       show("login");
-      message("받은편지함에서 인증 링크를 열어 주세요. 인증과 관리자 승인을 마치면 로그인할 수 있습니다. 메일이 보이지 않으면 스팸함을 확인하세요.", true);
+      message("메일의 인증 링크를 열면 가입이 자동 승인됩니다. 인증 후 바로 로그인하세요. 메일이 보이지 않으면 스팸함을 확인하세요.", true);
     }
   } catch {
     message("서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.");
@@ -77,7 +77,7 @@ const params = new URLSearchParams(location.search);
 const fragment = new URLSearchParams(location.hash.slice(1));
 if (location.search || location.hash) history.replaceState(null, "", "/");
 if (params.has("error") || fragment.has("error")) message("인증 링크가 만료됐거나 이미 사용되었습니다. 로그인하거나 새 메일을 요청하세요.");
-else if (params.has("code") || fragment.get("type") === "signup") message("인증 링크를 열었습니다. 관리자 승인 후 비밀번호로 로그인하세요.", true);
+else if (params.has("code") || fragment.get("type") === "signup") message("이메일 인증을 마쳤다면 가입할 때 설정한 비밀번호로 로그인하세요.", true);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 

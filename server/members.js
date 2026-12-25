@@ -122,7 +122,7 @@ export function mountMembers(app, { env = process.env, fetcher = fetch, director
     const member = await membership(token);
     if (!r.data.user?.email_confirmed_at || member?.status !== "approved" || member.user_id !== r.data.user.id) {
       await revoke(token);
-      return fail(res, 403, member?.status === "pending" ? "이메일 인증이 완료되었습니다. 관리자 승인 후 로그인해 주세요."
+      return fail(res, 403, member?.status === "pending" ? "이 계정은 추가 확인이 필요합니다. 관리자에게 문의해 주세요."
         : member?.status === "suspended" ? "이용이 정지된 계정입니다. 관리자에게 문의해 주세요."
         : "인증된 회원 정보를 확인하지 못했습니다. 관리자에게 문의해 주세요.");
     }
