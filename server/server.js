@@ -1,15 +1,10 @@
-// 유전자 분석 플랫폼 백엔드
-// 역할: ① Gemini API 키를 서버에 숨기고 대신 호출 (/api/analyze)
-//       ② PWA 프론트엔드(public 폴더) 정적 호스팅
-//
-// ⚠️ 2단계(로그인 + 상담사별 DB)는 Supabase 연동 시 이 파일에
-//    인증 미들웨어와 저장 라우트를 추가하면 됩니다. (README 참고)
-
+// 유전자 분석 플랫폼 백엔드 및 PWA 정적 호스팅
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createAI, ASTRA_MODEL } from "./ai.js";
 import { mountInsurance } from "./insurance.js";
 
 dotenv.config();
@@ -18,20 +13,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 
 const PORT = process.env.PORT || 3000;
-// ── LLM 제공자 선택: "gemini"(기본) 또는 "openai"(GPT) ──
-// .env 에서 LLM_PROVIDER=openai 로 바꾸면 GPT로 분석합니다. (프론트는 수정 불필요)
-const LLM_PROVIDER = (process.env.LLM_PROVIDER || "gemini").toLowerCase();
-const USE_OPENAI = LLM_PROVIDER === "openai";
-
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
-
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
-
-// 현재 선택된 제공자의 키 / 모델 / 표시 이름
-const ACTIVE_KEY = USE_OPENAI ? OPENAI_API_KEY : GEMINI_API_KEY;
-const ACTIVE_MODEL = USE_OPENAI ? OPENAI_MODEL : GEMINI_MODEL;
+const ai = createAI(process.env);
+const USE_OPENAI = ai.provider === "openai";
 const PROVIDER_LABEL = USE_OPENAI ? "OpenAI" : "Gemini";
 
 // ── 시스템 지시문: 상담 리포트 품질을 일관되게 고정 ──────────────
@@ -79,54 +62,11 @@ app.use(express.json({ limit: "1mb" }));
 
 // 정적 프론트엔드 호스팅 (../public)
 app.use(express.static(path.join(__dirname, "..", "public")));
-mountInsurance(app, verifySupabaseToken, ACTIVE_KEY ? chooseInsurance : null);
-
-function modelRequest(instruction, prompt, json = false) {
-  // 제공자별로 엔드포인트 / 헤더 / 요청본문 / 응답파서를 다르게 구성
-  let url, reqHeaders, requestBody, parseText;
-  const temperature = json ? 0 : 0.65;
-  if (USE_OPENAI) {
-    // ── GPT (OpenAI Chat Completions) ──
-    url = "https://api.openai.com/v1/chat/completions";
-    reqHeaders = {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${OPENAI_API_KEY}`
-    };
-    requestBody = JSON.stringify({
-      model: OPENAI_MODEL,
-      messages: [
-        { role: "system", content: instruction },
-        { role: "user", content: prompt }
-      ],
-      temperature,
-      top_p: 0.95,
-      ...(json && { response_format: { type: "json_object" } }),
-      max_tokens: 8192
-    });
-    parseText = (data) => data?.choices?.[0]?.message?.content || "";
-  } else {
-    // ── Gemini (기본) ──
-    url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      GEMINI_MODEL
-    )}:generateContent?key=${GEMINI_API_KEY}`;
-    reqHeaders = { "Content-Type": "application/json" };
-    requestBody = JSON.stringify({
-      systemInstruction: { parts: [{ text: instruction }] },
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature, topP: 0.95, maxOutputTokens: 8192,
-        ...(json && { responseMimeType: "application/json" })
-      }
-    });
-    parseText = (data) =>
-      data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
-  }
-  return { url, reqHeaders, requestBody, parseText };
-}
+mountInsurance(app, verifySupabaseToken, ai.keyConfigured ? chooseInsurance : null);
 
 // 상품 매칭은 별도 지시문과 구조화된 입력만 사용합니다. 실패 시 조건 비교로 전환합니다.
 async function chooseInsurance(instruction, prompt) {
-  const { url, reqHeaders, requestBody, parseText } = modelRequest(instruction, prompt, true);
+  const { url, reqHeaders, requestBody, parseText } = ai.match(instruction, prompt);
   const response = await fetch(url, {
     method: "POST", headers: reqHeaders, body: requestBody, signal: AbortSignal.timeout(20000)
   });
@@ -136,13 +76,17 @@ async function chooseInsurance(instruction, prompt) {
 
 // 헬스 체크
 app.get("/api/health", (req, res) => {
-  res.json({ ok: true, provider: LLM_PROVIDER, model: ACTIVE_MODEL, keyConfigured: Boolean(ACTIVE_KEY), authEnabled: AUTH_ENABLED });
+  res.set("Cache-Control", "no-store").json({
+    ok: true, provider: ai.provider, model: ai.model, insuranceModel: ai.insuranceModel,
+    keyConfigured: ai.keyConfigured, authEnabled: AUTH_ENABLED
+  });
 });
 
-// ── 핵심: Gemini 분석 호출 ──────────────────────────────────────
+// 유전자 상담 리포트
 app.post("/api/analyze", async (req, res) => {
+  res.set("Cache-Control", "no-store");
   try {
-    if (!ACTIVE_KEY) {
+    if (!ai.keyConfigured) {
       const envName = USE_OPENAI ? "OPENAI_API_KEY" : "GEMINI_API_KEY";
       return res.status(500).json({
         error: `서버에 ${envName}가 설정되지 않았습니다. server/.env 파일을 확인하세요.`
@@ -160,12 +104,16 @@ app.post("/api/analyze", async (req, res) => {
       return res.status(400).json({ error: "유효한 prompt가 필요합니다." });
     }
 
-    const { url, reqHeaders, requestBody, parseText } = modelRequest(SYSTEM_INSTRUCTION, prompt);
+    // 공개된 분석 요청 한 건이 과도한 입력 비용을 발생시키지 않도록 제한합니다.
+    if (ai.model === ASTRA_MODEL && prompt.length > 20000) {
+      return res.status(413).json({ error: "분석 요청이 너무 깁니다. 상담 메모를 줄여 다시 실행해 주세요." });
+    }
+    const { url, reqHeaders, requestBody, parseText } = ai.report(SYSTEM_INSTRUCTION, prompt);
 
     // 일시적 과부하(503)/레이트리밋(429)은 짧은 백오프로 자동 재시도.
     // 각 시도는 TIMEOUT_MS 안에 끝나지 않으면 중단(무한 대기 방지).
-    const TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS || 60000);
-    let upstream, errBody = "", timedOut = false;
+    const TIMEOUT_MS = Number(process.env.ANALYSIS_TIMEOUT_MS || (USE_OPENAI ? 120000 : process.env.GEMINI_TIMEOUT_MS || 60000));
+    let upstream, timedOut = false;
     const MAX_TRIES = 3;
     for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
       const ctrl = new AbortController();
@@ -184,7 +132,7 @@ app.post("/api/analyze", async (req, res) => {
         clearTimeout(timer);
       }
       if (upstream.ok) break;
-      errBody = await upstream.text().catch(() => "");
+      await upstream.body?.cancel();
       const retriable = upstream.status === 503 || upstream.status === 429;
       if (!retriable || attempt === MAX_TRIES) break;
       console.warn(`[${PROVIDER_LABEL} ${upstream.status}] 재시도 ${attempt}/${MAX_TRIES - 1}...`);
@@ -195,24 +143,28 @@ app.post("/api/analyze", async (req, res) => {
       return res.status(504).json({ error: "AI 응답이 지연되어 시간 초과되었습니다. 잠시 후 다시 시도하거나 변이 항목을 줄여보세요." });
     }
     if (!upstream.ok) {
-      console.error(`[${PROVIDER_LABEL} 오류]`, upstream.status, errBody);
+      console.error(`[${PROVIDER_LABEL} 오류]`, ai.model, upstream.status);
       return res
         .status(502)
-        .json({ error: `${PROVIDER_LABEL} API 오류 (${upstream.status})`, detail: errBody.slice(0, 500) });
+        .json({ error: [403, 404].includes(upstream.status)
+          ? `${ai.model} 모델의 사용 권한과 설정을 확인해 주세요.`
+          : `${PROVIDER_LABEL} API 오류 (${upstream.status})` });
     }
 
     const data = await upstream.json();
     const text = parseText(data);
 
+    if (USE_OPENAI && data.choices?.[0]?.finish_reason === "length") {
+      return res.status(502).json({ error: "리포트가 출력 한도에 도달했습니다. 항목을 나누어 다시 분석해 주세요." });
+    }
     if (!text) {
-      return res.status(502).json({ error: `${PROVIDER_LABEL}가 빈 응답을 반환했습니다.`, raw: data });
+      return res.status(502).json({ error: `${PROVIDER_LABEL}가 빈 응답을 반환했습니다.` });
     }
 
-    // TODO(2단계): 로그인 사용자라면 여기서 상담 결과를 DB에 저장
-    res.json({ text, model: ACTIVE_MODEL });
+    res.json({ text, model: (USE_OPENAI ? data.model : data.modelVersion) || ai.model });
   } catch (err) {
-    console.error("[analyze 예외]", err);
-    res.status(500).json({ error: "서버 내부 오류", detail: String(err?.message || err) });
+    console.error("[analyze 예외]", err.name);
+    res.status(500).json({ error: "서버 내부 오류" });
   }
 });
 
@@ -223,5 +175,5 @@ app.get("*", (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`✅ 서버 실행: http://localhost:${PORT}`);
-  console.log(`   제공자: ${PROVIDER_LABEL} | 모델: ${ACTIVE_MODEL} | 키: ${ACTIVE_KEY ? "설정됨" : "❌ 미설정 (.env 확인)"} | 로그인 검증: ${AUTH_ENABLED ? "ON" : "OFF(1단계)"}`);
+  console.log(`   제공자: ${PROVIDER_LABEL} | 모델: ${ai.model} | 키: ${ai.keyConfigured ? "설정됨" : "❌ 미설정 (.env 확인)"} | 로그인 검증: ${AUTH_ENABLED ? "ON" : "OFF(1단계)"}`);
 });

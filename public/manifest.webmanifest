@@ -1,7 +1,7 @@
 {
   "name": "유전자 검사 변이 분석기",
   "short_name": "유전자 분석기",
-  "description": "유전자 변이 3단계 체크 후 AI(Gemini) 종합 상담 리포트를 생성하는 상담사용 플랫폼",
+  "description": "유전자 변이 3단계 체크 후 AI 종합 상담 리포트를 생성하는 상담사용 플랫폼",
   "lang": "ko",
   "start_url": "./index.html",
   "scope": "./",

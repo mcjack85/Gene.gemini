@@ -22,6 +22,9 @@ services:
       # ── GPT(OpenAI) 사용 시: LLM_PROVIDER 를 openai 로 바꾸고 아래 입력 ──
       - key: OPENAI_API_KEY
         sync: false          # 대시보드에서 직접 입력 (비밀값)
+      - key: OPENAI_ANALYSIS_MODEL
+        value: gpt-6.3-astra
+      # 보험사별 상품 매칭용 모델
       - key: OPENAI_MODEL
         value: gpt-4o-mini
       - key: SUPABASE_URL

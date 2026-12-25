@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
 
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Gemini 응답(마크다운)을 표에 렌더링하기 위한 파서 -->
+  <!-- AI 응답(마크다운)을 표에 렌더링하기 위한 파서 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
   <!-- 로그인 + 상담사별 DB (Supabase). config.js 비우면 자동 폴백 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -32,7 +32,7 @@
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
-    /* AI 리포트(Gemini 마크다운) 렌더링 스타일 */
+    /* AI 리포트(마크다운) 렌더링 스타일 */
     .ai-report h1,.ai-report h2,.ai-report h3 { font-weight:700; color:#0f172a; margin:1.1em 0 .5em; line-height:1.3; }
     .ai-report h1 { font-size:1.25rem; } .ai-report h2 { font-size:1.1rem; } .ai-report h3 { font-size:1rem; }
     .ai-report p { margin:.5em 0; line-height:1.7; color:#334155; }
@@ -64,7 +64,7 @@
             <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">유전자 검사 변이 분석기</h1>
             <span id="gender-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-pink-100 text-pink-700 border-pink-200">여성 검사 모드</span>
           </div>
-          <p class="text-xs text-slate-500">남/여 3단계 변이 체크 (정상 / 이형접합 / 동형접합) · Gemini 연동 리포트</p>
+          <p class="text-xs text-slate-500">남/여 3단계 변이 체크 (정상 / 이형접합 / 동형접합) · AI 상담 리포트</p>
         </div>
       </div>
       
@@ -215,7 +215,7 @@
         <div class="flex items-center justify-between mb-3">
           <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
             <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
-            Gemini 정밀 분석 프롬프트
+            AI 정밀 분석 프롬프트
           </h2>
           <span id="prompt-gender-badge" class="text-xs font-bold px-2 py-0.5 bg-pink-50 text-pink-700 border border-pink-200 rounded-full">여성 리포트 모드</span>
         </div>
@@ -241,18 +241,18 @@
           <textarea id="prompt-output" readonly class="w-full h-72 text-xs leading-relaxed p-3.5 bg-slate-950 text-slate-100 font-mono rounded-xl border border-slate-800 focus:outline-none resize-none shadow-inner"></textarea>
           
           <div id="copy-toast" class="hidden absolute top-4 right-4 bg-emerald-600 text-white text-xs px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-1.5 transition-all">
-            <span>✓ 복사 완료! 제미나이에 바로 붙여넣으세요</span>
+            <span>✓ 프롬프트를 복사했습니다.</span>
           </div>
         </div>
 
         <!-- 액션 버튼군 -->
         <div class="flex flex-col gap-2.5">
-          <!-- ★ 핵심: 백엔드를 통해 Gemini API 직접 호출 → 결과를 모달에 바로 표시 -->
+          <!-- ★ 핵심: 백엔드를 통해 분석 API 호출 → 결과를 모달에 바로 표시 -->
           <button id="btn-run-ai" class="w-full py-3 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-bold rounded-xl shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2 text-sm disabled:opacity-60 disabled:cursor-not-allowed">
             <svg id="ai-icon" class="w-4 h-4 text-amber-300" fill="currentColor" viewBox="0 0 20 20">
               <path d="M5 2a1 1 0 011 1v1h1a1 1 0 010 2H6v1a1 1 0 01-2 0V6H3a1 1 0 010-2h1V3a1 1 0 011-1zm0 10a1 1 0 011 1v1h1a1 1 0 110 2H6v1a1 1 0 11-2 0v-1H3a1 1 0 110-2h1v-1a1 1 0 011-1zM12 2a1 1 0 01.967.744L13.7 5.3l2.556.733a1 1 0 010 1.934L13.7 8.7l-.733 2.556a1 1 0 01-1.934 0L10.3 8.7l-2.556-.733a1 1 0 010-1.934L10.3 5.3l.733-2.556A1 1 0 0112 2z"></path>
             </svg>
-            <span id="ai-btn-label">AI 분석 실행 (Gemini)</span>
+            <span id="ai-btn-label">AI 분석 실행</span>
           </button>
 
           <div class="flex gap-2.5">
@@ -324,8 +324,8 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
     <div class="bg-white w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
       <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
         <div class="flex items-center gap-2.5">
-          <h3 class="text-base font-bold text-white">상담 리포트 즉시 시뮬레이션 결과</h3>
-          <span class="text-xs bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 px-2.5 py-0.5 rounded-full font-semibold">인앱 테스트 뷰</span>
+          <h3 id="report-title" class="text-base font-bold text-white">상담 리포트</h3>
+          <span id="report-source" class="text-xs bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 px-2.5 py-0.5 rounded-full font-semibold"></span>
         </div>
         <button id="btn-close-sim" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
       </div>
@@ -1056,7 +1056,13 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       return count;
     }
 
+    function setReportHeader(title, source) {
+      document.getElementById("report-title").textContent = title;
+      document.getElementById("report-source").textContent = source;
+    }
+
     function runSimulationModal() {
+      setReportHeader("상담 리포트", "간이 시뮬레이션");
       const name = document.getElementById("user-name").value.trim() || "고객";
       const info = document.getElementById("user-info").value.trim() || (currentGenderMode === "MALE" ? "남성" : "여성");
       const container = document.getElementById("sim-content");
@@ -1076,7 +1082,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       let html = `
         <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4">
           <div class="flex items-center justify-between mb-1">
-            <h4 class="font-bold text-indigo-950 text-base">${name} 님 (${info}) 종합 유전자 분석 결과</h4>
+            <h4 class="font-bold text-indigo-950 text-base"></h4>
             <span class="text-xs bg-indigo-600 text-white font-bold px-2.5 py-1 rounded-full">총 ${activeMutations.length}개 변이 감지</span>
           </div>
           <p class="text-xs text-indigo-800">본 시뮬레이션은 현재 설정된 변이 축을 분석해 핵심 질환 취약점과 대응 솔루션을 요약 제시합니다.</p>
@@ -1162,6 +1168,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       `;
 
       container.innerHTML = html;
+      container.querySelector("h4").textContent = `${name} 님 (${info}) 종합 유전자 분석 결과`;
       document.getElementById("simulation-modal").classList.remove("hidden");
     }
 
@@ -1188,78 +1195,112 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       return map[geneId] || "정기 건강검진 및 항산화 생활습관 유지";
     }
 
-    // ── Gemini API 직접 호출 (백엔드 프록시 경유) ──────────────────
-    async function runAiAnalysis() {
-      updatePrompt(); // 최신 선택 반영
-      const prompt = document.getElementById("prompt-output").value;
-      const name = (document.getElementById("user-name").value.trim()) || "고객";
-      const info = (document.getElementById("user-info").value.trim()) || "";
+    // 분석 버튼은 현재 서버 설정을, 리포트는 생성 당시 실제 모델을 표시합니다.
+    let reportModel = "";
+    function modelName(id) {
+      if (/^gpt-6\.3-astra(?:-|$)/.test(id)) return "GPT-6.3 Astra";
+      if (/^gpt-4o-mini(?:-|$)/.test(id)) return "GPT-4o mini";
+      return id || "AI";
+    }
 
+    function updateAnalysisButton() {
+      const button = document.getElementById("btn-run-ai");
+      if (button.disabled) return;
+      document.getElementById("ai-btn-label").textContent = reportModel
+        ? `AI 분석 실행 (${modelName(reportModel)})` : "AI 분석 실행";
+    }
+
+    async function loadAnalysisModel() {
+      try {
+        const response = await fetch(API_BASE + "/api/health", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!reportModel && typeof data.model === "string") {
+          reportModel = data.model;
+          updateAnalysisButton();
+        }
+      } catch {
+        // 오프라인에서도 프롬프트와 간이 시뮬레이션을 사용할 수 있습니다.
+      }
+    }
+
+    function displayAiReport(title, markdown, model, saved = false) {
+      setReportHeader(saved ? "저장된 AI 리포트" : "AI 종합 분석 리포트", model ? modelName(model) : "모델 정보 없음");
+      const container = document.getElementById("sim-content");
+      container.innerHTML = `
+        <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 mb-5">
+          <h4 class="font-bold text-indigo-950 text-base"></h4>
+          <p class="text-xs text-indigo-800 mt-1">AI 분석 결과는 건강관리 참고용입니다. 진단과 치료는 의료진과 상담하세요.</p>
+        </div>
+        <article class="prose prose-sm prose-slate max-w-none ai-report"></article>`;
+      container.querySelector("h4").textContent = title;
+      const article = container.querySelector("article");
+      if (window.marked) {
+        // 상담 리포트에는 표와 서식만 표시합니다. 외부 이미지나 실행 가능한 HTML은 제외합니다.
+        const template = document.createElement("template");
+        template.innerHTML = marked.parse(markdown);
+        const allowed = new Set("H1 H2 H3 H4 H5 H6 P BR HR STRONG EM DEL BLOCKQUOTE UL OL LI TABLE THEAD TBODY TR TH TD PRE CODE".split(" "));
+        for (const element of template.content.querySelectorAll("*")) {
+          if (!allowed.has(element.tagName)) element.replaceWith(element.textContent);
+          else for (const attribute of Array.from(element.attributes)) element.removeAttribute(attribute.name);
+        }
+        article.append(template.content);
+      } else {
+        article.style.whiteSpace = "pre-wrap";
+        article.textContent = markdown;
+      }
+    }
+
+    async function runAiAnalysis() {
+      updatePrompt();
+      const prompt = document.getElementById("prompt-output").value;
+      const name = document.getElementById("user-name").value.trim() || "고객";
+      const info = document.getElementById("user-info").value.trim();
       const requestedPanel = currentSelectedLevels;
       const btn = document.getElementById("btn-run-ai");
-      const label = document.getElementById("ai-btn-label");
       const simModal = document.getElementById("simulation-modal");
       const container = document.getElementById("sim-content");
 
-      // 로딩 상태 표시
       btn.disabled = true;
-      const prevLabel = label.textContent;
-      label.textContent = "AI 분석 중...";
+      document.getElementById("ai-btn-label").textContent = "AI 분석 중…";
+      setReportHeader("유전자 검사 결과 분석 중", modelName(reportModel));
       simModal.classList.remove("hidden");
       container.innerHTML = `
-        <div class="flex flex-col items-center justify-center py-16 gap-4 text-slate-500">
+        <div class="flex flex-col items-center justify-center py-16 gap-4 text-slate-500" role="status">
           <svg class="w-10 h-10 animate-spin text-indigo-600" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
           </svg>
-          <p class="text-sm font-semibold text-slate-700">${name} 님의 유전자 리포트를 Gemini가 분석하고 있습니다...</p>
-          <p class="text-xs text-slate-400">변이 항목 수에 따라 10~30초 정도 걸릴 수 있습니다.</p>
+          <p class="text-sm font-semibold text-slate-700">선택한 검사 항목을 바탕으로 상담 리포트를 작성하고 있습니다.</p>
+          <p class="text-xs text-slate-500">항목이 많으면 1분 이상 걸릴 수 있습니다.</p>
         </div>`;
 
       try {
         const headers = { "Content-Type": "application/json" };
         const token = await getAccessToken();
         if (token) headers["Authorization"] = `Bearer ${token}`;
-
-        const res = await fetch(`${API_BASE}/api/analyze`, {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ prompt, meta: { name, info } })
+        const res = await fetch(API_BASE + "/api/analyze", {
+          method: "POST", headers, body: JSON.stringify({ prompt })
         });
-
-        if (!res.ok) {
-          const errText = await res.text().catch(() => "");
-          throw new Error(`서버 오류 (${res.status}) ${errText}`);
-        }
-
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (requestedPanel !== currentSelectedLevels) return;
-        const markdown = data.text || data.result || "";
-        lastAiResult = markdown;
-        lastAiModel = data.model || "";
-
-        // 마크다운(표 포함)을 HTML로 렌더링
-        const rendered = (window.marked ? marked.parse(markdown) : markdown.replace(/\n/g, "<br>"));
-        container.innerHTML = `
-          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 mb-5">
-            <h4 class="font-bold text-indigo-950 text-base">${name} 님${info ? ` (${info})` : ""} · AI 종합 분석 리포트</h4>
-            <p class="text-xs text-indigo-800 mt-1">Gemini가 생성한 결과입니다. 의학적 진단이 아닌 건강관리 참고용입니다.</p>
-          </div>
-          <article class="prose prose-sm prose-slate max-w-none ai-report">${rendered}</article>`;
+        if (!res.ok || !data.text) throw new Error(data.error || `분석 결과를 받지 못했습니다. (${res.status})`);
+        lastAiResult = data.text;
+        lastAiModel = data.model || reportModel;
+        if (lastAiModel) reportModel = lastAiModel;
+        displayAiReport(`${name} 님${info ? ` (${info})` : ""} · 상담 리포트`, lastAiResult, lastAiModel);
       } catch (err) {
+        if (requestedPanel !== currentSelectedLevels) return;
+        setReportHeader("AI 분석 실패", modelName(reportModel));
         container.innerHTML = `
-          <div class="p-6 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-sm">
-            <p class="font-bold mb-1">AI 분석에 실패했습니다.</p>
-            <p class="text-xs text-rose-700 mb-3">${(err && err.message) ? err.message : err}</p>
-            <ul class="text-xs text-rose-700 list-disc list-inside space-y-1">
-              <li>백엔드 서버가 실행 중인지 확인하세요 (server 폴더의 <code>npm start</code>).</li>
-              <li>서버 <code>.env</code>에 <code>GEMINI_API_KEY</code>가 설정됐는지 확인하세요.</li>
-              <li>임시로 아래 <strong>간이 시뮬 / 프롬프트 복사</strong>를 사용할 수 있습니다.</li>
-            </ul>
+          <div class="p-6 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-sm" role="alert">
+            <p class="font-bold mb-1"></p>
+            <p class="text-xs text-rose-700">잠시 후 다시 시도하거나 간이 시뮬레이션 또는 프롬프트 복사를 이용하세요.</p>
           </div>`;
+        container.querySelector("p").textContent = err.message || "분석 서버에 연결할 수 없습니다.";
       } finally {
         btn.disabled = false;
-        label.textContent = prevLabel;
+        updateAnalysisButton();
       }
     }
 
@@ -1321,14 +1362,17 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         item.innerHTML = `
           <div class="min-w-0 flex-1 cursor-pointer" data-open="${rec.id}">
             <div class="flex items-center gap-2">
-              <span class="font-bold text-sm text-slate-900 truncate">${rec.client_alias || "고객"}</span>
-              <span class="text-xs text-slate-500">${rec.client_info || ""}</span>
+              <span class="font-bold text-sm text-slate-900 truncate" data-alias></span>
+              <span class="text-xs text-slate-500" data-info></span>
               <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full ${rec.mutation_count > 0 ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}">변이 ${rec.mutation_count}</span>
               ${rec.ai_report ? '<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-semibold">AI</span>' : ""}
             </div>
-            <p class="text-xs text-slate-400 mt-0.5">${dateStr}${rec.client_note ? " · " + rec.client_note : ""}</p>
+            <p class="text-xs text-slate-400 mt-0.5" data-note></p>
           </div>
           <button data-del="${rec.id}" class="text-xs text-slate-400 hover:text-rose-600 px-2 py-1 shrink-0">삭제</button>`;
+        item.querySelector("[data-alias]").textContent = rec.client_alias || "고객";
+        item.querySelector("[data-info]").textContent = rec.client_info || "";
+        item.querySelector("[data-note]").textContent = dateStr + (rec.client_note ? " · " + rec.client_note : "");
         list.appendChild(item);
       });
 
@@ -1372,13 +1416,8 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       // 저장된 AI 리포트가 있으면 모달로 표시
       if (rec.ai_report) {
         lastAiResult = rec.ai_report;
-        const container = document.getElementById("sim-content");
-        const rendered = (window.marked ? marked.parse(rec.ai_report) : rec.ai_report.replace(/\n/g, "<br>"));
-        container.innerHTML = `
-          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 mb-5">
-            <h4 class="font-bold text-indigo-950 text-base">${rec.client_alias || "고객"} · 저장된 AI 리포트</h4>
-          </div>
-          <article class="prose prose-sm prose-slate max-w-none ai-report">${rendered}</article>`;
+        lastAiModel = rec.ai_model || "";
+        displayAiReport(`${rec.client_alias || "고객"} · 상담 리포트`, rec.ai_report, lastAiModel, true);
         document.getElementById("simulation-modal").classList.remove("hidden");
       }
     }
@@ -1660,7 +1699,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
               toast.classList.remove("hidden");
               setTimeout(() => {
                 toast.classList.add("hidden");
-                toast.textContent = "✓ 복사 완료! 제미나이에 바로 붙여넣으세요";
+                toast.textContent = "✓ 프롬프트를 복사했습니다.";
               }, 2500);
             }
           }
@@ -1817,6 +1856,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
 
       // 2. UI 이벤트 리스너 연결
       setupEvents();
+      loadAnalysisModel();
 
       setGenderMode("FEMALE");
 

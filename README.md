@@ -1,6 +1,6 @@
 # 유전자 분석 플랫폼 (웹 + PWA)
 
-유전자 변이 3단계(정상/이형접합/동형접합)를 체크하면 **Gemini AI가 종합 상담 리포트를 바로 생성**하는 상담사용 플랫폼입니다. 웹 하나로 PC·모바일에서 쓰고, "홈 화면에 추가"로 앱처럼 설치됩니다(PWA).
+유전자 변이 3단계(정상/이형접합/동형접합)를 체크하면 **AI가 종합 상담 리포트를 생성**하는 상담사용 플랫폼입니다. 웹 하나로 PC·모바일에서 쓰고, "홈 화면에 추가"로 앱처럼 설치됩니다(PWA).
 
 ## 폴더 구조
 ```
@@ -10,7 +10,7 @@ gene-platform/
 │  ├─ manifest.webmanifest
 │  ├─ sw.js             # 서비스워커 (앱 셸만 캐싱, API/데이터는 캐싱 안 함)
 │  └─ icons/            # 앱 아이콘
-└─ server/              # 백엔드 (Gemini 키 숨김 + 정적 호스팅)
+└─ server/              # 백엔드 (API 키 보호 + 정적 호스팅)
    ├─ server.js
    ├─ package.json
    └─ .env.example      # → .env 로 복사 후 키 입력
@@ -18,13 +18,20 @@ gene-platform/
 
 ## 1단계: 지금 바로 실행하기 (로컬)
 
-### 1. Gemini API 키 발급
-[Google AI Studio](https://aistudio.google.com/apikey) 접속 → **Get API key** → 키 복사
+### 1. AI 모델 설정
+Render에서 제공하는 웹 앱의 **AI 분석 실행**은 [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra)를 사용합니다. **보험사별 AI 상품 매칭**에는 별도 모델을 사용합니다. `/api/health`의 `model`과 `insuranceModel`에서 두 설정을 확인할 수 있습니다.
+
+- [OpenAI API 키](https://platform.openai.com/api-keys)를 사용하려면 `LLM_PROVIDER=openai`와 `OPENAI_API_KEY`를 설정합니다. `OPENAI_ANALYSIS_MODEL`은 분석용으로 기본값은 `gpt-6.3-astra`입니다. 기존 `OPENAI_MODEL`은 매칭용으로 기본값은 `gpt-4o-mini`입니다. 분석을 이전 모델로 전환하려면 `OPENAI_ANALYSIS_MODEL=gpt-4o-mini`로 변경하고 서버를 재시작합니다.
+- Astra 분석은 한 요청에 프롬프트 최대 20,000자, 추론 포함 출력 최대 8,192토큰이며 OpenAI의 응답 저장 옵션은 끕니다. OpenAI 분석의 기본 제한 시간은 시도당 120초입니다. `ANALYSIS_TIMEOUT_MS`로 변경할 수 있습니다. [요금](https://developers.openai.com/api/docs/pricing)과 사용량을 확인하고 공개 운영 시 접근 권한을 관리하세요.
+- 로컬 기본값인 Gemini는 [Google AI Studio](https://aistudio.google.com/apikey)에서 키를 발급받고 `LLM_PROVIDER=gemini`를 사용합니다.
 
 ### 2. 환경변수 설정
 `server/.env.example` 을 복사해 `server/.env` 로 저장하고 키를 붙여넣습니다.
 ```
-GEMINI_API_KEY=발급받은_키
+LLM_PROVIDER=openai
+OPENAI_API_KEY=발급받은_키
+OPENAI_ANALYSIS_MODEL=gpt-6.3-astra
+OPENAI_MODEL=gpt-4o-mini
 ```
 
 ### 3. 서버 실행
@@ -36,7 +43,7 @@ npm start
 → 콘솔에 `✅ 서버 실행: http://localhost:3000` 가 뜨면 브라우저에서 접속.
 
 ### 4. 사용
-유전자 상태를 체크 → 우측 **「AI 분석 실행 (Gemini)」** 클릭 → 결과가 모달에 표처럼 바로 표시됩니다.
+유전자 상태를 체크 → 우측 **「AI 분석 실행」** 클릭 → 결과가 모달에 표처럼 바로 표시됩니다.
 - AI 없이 쓰려면 **「간이 시뮬」** 또는 **「프롬프트 복사」** 사용 가능(기존 기능 유지).
 
 > 키가 없거나 서버가 꺼져 있으면 AI 버튼은 친절한 오류 안내를 표시하고, 간이 시뮬/복사로 폴백할 수 있습니다.

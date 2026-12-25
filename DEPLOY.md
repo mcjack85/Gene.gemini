@@ -19,7 +19,8 @@
 2. [render.com](https://render.com) 가입 → **New ▸ Blueprint** → 방금 올린 저장소 선택
    - 루트의 `render.yaml` 을 자동 인식합니다.
 3. 배포 설정에서 **환경변수 입력**:
-   - `GEMINI_API_KEY` = 발급받은 Gemini 키 (필수)
+   - 기본 `LLM_PROVIDER=openai`에서는 `OPENAI_API_KEY`를 입력합니다. `OPENAI_ANALYSIS_MODEL=gpt-6.3-astra`는 리포트, `OPENAI_MODEL=gpt-4o-mini`는 보험 상품 매칭에 사용합니다.
+   - Gemini를 선택할 경우 `LLM_PROVIDER=gemini`와 `GEMINI_API_KEY`를 설정합니다.
    - (2단계 쓸 때) `SUPABASE_URL`, `SUPABASE_ANON_KEY`
 4. **Create** → 몇 분 뒤 `https://gene-platform-xxxx.onrender.com` 발급. 끝.
 
@@ -36,7 +37,7 @@ cd C:\Users\mcjac\gene-platform
 railway init
 railway up
 ```
-- 대시보드에서 **Root Directory = `server`**, 환경변수 `GEMINI_API_KEY` 등을 설정.
+- 대시보드에서 **Root Directory = `server`**, 환경변수 `LLM_PROVIDER`와 해당 API 키를 설정합니다.
 
 ---
 
