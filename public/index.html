@@ -1129,6 +1129,14 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         }
       },
       { 
+        id: "P21", name: "P21", category: "CANCER", desc: "DNA 손상시 복구 / 비정삭적인 세포 증식 억제",
+        levels: {
+          NORMAL: { genotype: "S", label: "정상 (S/SS)" },
+          HETERO: { genotype: "SA", label: "이형접합 (SA)" },
+          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
+        }
+      },
+      { 
         id: "APOE", name: "APOE (치매/뇌혈관)", category: "METABOLISM", desc: "베타아밀로이드 노폐물 청소·지질 운반 / 알츠하이머 치매·뇌동맥경화",
         levels: {
           NORMAL: { genotype: "E3E3", label: "정상 (E3E3/E2)" },
