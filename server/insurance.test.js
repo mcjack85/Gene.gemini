@@ -204,7 +204,7 @@ test("matching route requires authentication and never caches results", async t 
 
 test("catalog references use known codes and keep rider-only covers separate", async () => {
   for (const p of plans) {
-    const keys = [...p.covers, ...p.options.flatMap(o => o.covers)];
+    const keys = [...p.covers, ...(p.optionalCovers || []), ...p.options.flatMap(o => o.covers)];
     assert.ok(keys.length);
     assert.ok(keys.every(k => Object.hasOwn(coverages, k)));
     assert.equal(new Set(keys).size, keys.length);
@@ -216,4 +216,48 @@ test("catalog references use known codes and keep rider-only covers separate", a
   const listed = products.find(p => !p.stopped && p.insurer === stopped.insurer);
   assert.notEqual(stopped.id, listed.id);
   assert.equal(listedId(stopped), listed.id);
+});
+
+
+test("published comparison catalog covers all lines with unique product versions and insurer sources", () => {
+  const hosts = new Map([
+    ["KB손해보험", "www.kbinsure.co.kr"], ["현대해상", "direct.hi.co.kr"],
+    ["라이나손해보험", "www.chubb.com"], ["교보라이프플래닛생명", "www.lifeplanet.co.kr"],
+    ["NH농협생명", "www.nhlife.co.kr"]
+  ]);
+  assert.equal(new Set(plans.map(p => p.id)).size, plans.length);
+  assert.equal(new Set(plans.map(p => [p.insurer, p.name, p.version].join("|"))).size, plans.length);
+  for (const [company, host] of hosts) {
+    const products = plans.filter(p => p.insurer === company);
+    assert.ok(products.length, company);
+    for (const p of products) {
+      assert.equal(new URL(p.url).origin, "https://" + host);
+      assert.match(p.checked, /^\d{4}-\d{2}-\d{2}$/);
+      assert.ok(p.base && p.version && p.name);
+      assert.ok(["생명보험", "손해보험", "제3보험"].includes(p.line));
+      assert.equal(new Set(p.options.map(o => o.id)).size, p.options.length);
+      assert.ok(p.options.every(o => o.condition && o.names.length));
+    }
+  }
+  for (const line of ["손해보험", "생명보험", "제3보험"]) {
+    assert.ok(new Set(plans.filter(p => p.line === line).map(p => p.insurer)).size >= 2);
+  }
+});
+
+test("compulsory and linked coverages cannot be detached and illustrative riders are not selectable", () => {
+  const get = id => plans.find(p => p.id === id);
+  const cancer = get("nh-1064");
+  assert.equal(cancer.bundled, true);
+  assert.deepEqual(cancer.covers, ["cancer_minor"]);
+  const targeted = cancer.options.find(o => o.covers.includes("cancer_targeted"));
+  assert.match(targeted.names[0], /플러스항암방사선/);
+  assert.match(targeted.names[1], /표적항암약물/);
+  const medical = get("nh-1178");
+  assert.equal(medical.bundled, true);
+  assert.deepEqual(medical.covers, ["medical", "medical_severe", "medical_other"]);
+  assert.equal(medical.options.length, 0);
+  const heart = get("planet-heart");
+  assert.deepEqual(heart.optionalCovers, ["cerebro", "cardiac"]);
+  assert.equal(heart.options.length, 0);
+  assert.ok(!get("nh-1218").covers.includes("cardiac"));
 });

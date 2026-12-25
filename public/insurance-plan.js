@@ -1,11 +1,22 @@
+// 등록 상품 선택과 AI 비교가 동일한 상품 분류와 건수를 사용합니다.
+function fillInsuranceLines(select, plans, selected = "") {
+  select.replaceChildren(new Option("전체 분류 (" + plans.length + ")", ""));
+  for (const line of [...INSURANCE_LINES, "미분류"]) {
+    const count = plans.filter(p => p.line === line).length;
+    if (count) select.add(new Option(line + " (" + count + ")", line));
+  }
+  if (plans.some(p => p.line === selected)) select.value = selected;
+}
+
 (() => {
   const el = id => document.getElementById(id);
   const dialog = el("plan-dialog");
+  const line = el("plan-line");
   const insurer = el("plan-insurer");
   const product = el("plan-product");
   const options = el("plan-options");
   const status = el("plan-status");
-  let catalog = [];
+  let plans = [], catalog = [];
   let active;
   let company;
   let requestedId;
@@ -17,10 +28,15 @@
     return active.options.filter(option => checked.has(option.id));
   }
 
+  function noSelection() {
+    if (!active.options.length) return "선택 가능한 특약 조합은 등록되지 않았습니다.";
+    return active.bundled ? "기본 구성(의무부가 포함)" : "선택특약 미선택";
+  }
+
   function displaySummary() {
-    el("plan-summary-name").textContent = [active.insurer, active.name, active.version].join(" · ");
+    el("plan-summary-name").textContent = [active.insurer, active.name, active.line, active.version].join(" · ");
     const names = selectedOptions().flatMap(option => option.names);
-    el("plan-summary-riders").replaceChildren(...(names.length ? names : ["주계약만 선택됨"]).map(name => {
+    el("plan-summary-riders").replaceChildren(...(names.length ? names : [noSelection()]).map(name => {
       const row = document.createElement("li");
       row.textContent = name;
       return row;
@@ -32,11 +48,12 @@
     options.replaceChildren();
     el("plan-config").hidden = !active;
     if (!active) return;
-    el("plan-config").querySelector("details").open = false;
+    el("plan-riders-title").textContent = active.options.length ? "특약 선택" : "상품 안내";
+    el("plan-config").querySelector("details").open = !active.options.length || !!active.bundled;
     el("plan-base").textContent = active.base;
     el("plan-date").textContent = active.checked;
     el("plan-source").href = active.url;
-    if (active.exclusive) {
+    if (active.exclusive && active.options.length) {
       const none = document.createElement("input");
       none.type = "radio";
       none.name = "plan-combination";
@@ -86,7 +103,7 @@
     mark(insurer, company);
     displayProduct();
     const products = catalog.filter(p => p.insurer === company);
-    product.replaceChildren(...products.map(p => choice(p.name, p.id, p.version)));
+    product.replaceChildren(...products.map(p => choice(p.name, p.id, p.line + " · " + p.version)));
     el("plan-product-step").hidden = !products.length;
   }
   function selectProduct(id) {
@@ -101,28 +118,38 @@
     });
     if (!res.ok) throw new Error(res.status === 401 ? "로그인 후 다시 조회해 주세요." : "특약 자료를 불러올 수 없습니다.");
     const { plans } = await res.json();
-    return [...plans, ...window.getReviewedInsuranceProducts()];
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+    return [...plans, ...window.getReviewedInsuranceProducts()].filter(p => p.checked <= today);
   };
 
+  function showCatalog(presetId) {
+    catalog = plans.filter(p => !line.value || p.line === line.value);
+    const companies = [...new Set(catalog.map(p => p.insurer))].sort((a,b) => a.localeCompare(b, "ko"));
+    insurer.replaceChildren(...companies.map(name => choice(name, name)));
+    const preset = catalog.find(p => p.id === presetId);
+    listProducts(preset?.insurer);
+    if (preset) selectProduct(preset.id);
+    status.textContent = catalog.length
+      ? "보험사 " + companies.length + "곳 · 등록 상품 " + catalog.length + "개 · 주요 보장 기준 분류"
+      : "등록된 상품이 없습니다.";
+    el("plan-fields").hidden = !catalog.length;
+  }
+
+  line.onchange = () => showCatalog();
   async function load() {
     const seq = ++request;
     active = null;
     el("plan-fields").hidden = true;
     el("plan-retry").hidden = true;
-    status.textContent = "상품별 특약 자료를 불러오는 중입니다.";
+    line.disabled = true;
+    status.textContent = "등록 상품을 불러오는 중입니다.";
     try {
-      const plans = await window.loadInsurancePlans();
+      const data = await window.loadInsurancePlans();
       if (seq !== request || !dialog.open) return;
-      catalog = plans.filter(p => p.options.length);
-      const companies = [...new Set(catalog.map(p => p.insurer))];
-      insurer.replaceChildren(...companies.map(name => choice(name, name)));
-      const preset = catalog.find(p => p.id === requestedId);
-      listProducts(preset?.insurer);
-      if (preset) selectProduct(preset.id);
-      status.textContent = catalog.length
-        ? "특약 자료를 확인한 보험사 " + companies.length + "곳 · 주계약 " + catalog.length + "개"
-        : "특약 자료를 확인한 상품이 없습니다.";
-      el("plan-fields").hidden = !catalog.length;
+      plans = data;
+      fillInsuranceLines(line, plans, plans.find(p => p.id === requestedId)?.line);
+      line.disabled = false;
+      showCatalog(requestedId);
     } catch (error) {
       if (seq !== request || !dialog.open) return;
       status.textContent = error.message || "특약 자료를 불러올 수 없습니다.";
@@ -160,9 +187,9 @@
     if (!active) return;
     const chosen = selectedOptions();
     const lines = [
-      "보험 상담용 구성안", active.insurer, active.name, active.version,
-      "", "주계약", active.base, "", "선택한 특약",
-      ...(chosen.length ? chosen.flatMap(item => [...item.names, item.condition, ""]) : ["주계약만 선택됨"]),
+      "보험 상담용 구성안", active.insurer, active.name, active.line, active.version,
+      "", "보장 범위와 상품 안내", active.base, "", "선택한 특약",
+      ...(chosen.length ? chosen.flatMap(item => [...item.names, item.condition, ""]) : [noSelection()]),
       "", "보험사 자료 확인일 " + active.checked, active.url,
       "가입 가능 여부와 보험료는 보험사가 가입 조건과 선택한 조합을 확인한 뒤 결정합니다."
     ];

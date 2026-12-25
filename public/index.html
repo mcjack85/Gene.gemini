@@ -403,6 +403,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       </div>
 
       <div class="p-5 overflow-y-auto space-y-5">
+        <button type="button" data-open-plan class="px-4 py-2 border rounded-lg">기본 등록 상품 보기</button>
         <button type="button" data-advisor-insurance class="px-4 py-2 border rounded-lg">설계사용 · 상담 후보 검토</button>
         <!-- 업로드/추가 영역 -->
         <button type="button" data-open-insurance class="px-4 py-2 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-lg text-sm font-semibold">보험사별 공시 상품 조회</button>
@@ -440,7 +441,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         <!-- 등록 상품 목록 -->
         <div>
           <div class="flex items-center justify-between mb-2 gap-2 flex-wrap">
-            <h4 class="text-sm font-bold text-slate-900">등록된 상품 <span id="product-count" class="text-emerald-700">0</span>개</h4>
+            <h4 class="text-sm font-bold text-slate-900">직접 등록한 상품 <span id="product-count" class="text-emerald-700">0</span>개</h4>
             <div class="flex items-center gap-2">
               <button id="btn-export-products" class="text-xs px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold border border-slate-300">백업 내보내기</button>
               <button id="btn-import-products" class="text-xs px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold border border-slate-300">불러오기</button>
@@ -1845,6 +1846,11 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         <button type="button" data-advisor-insurance>상품 자료 등록·검토</button>
       </div>
       <form id="match-form">
+        <div class="insurance-line-fields">
+          <label>상품 분류<select id="match-line"></select></label>
+          <label>보험사<select id="match-insurer"></select></label>
+        </div>
+        <p class="ins-meta">주요 보장 기준으로 분류했습니다. 제3보험에는 생명보험사와 손해보험사의 질병·상해·간병 상품이 포함됩니다.</p>
         <fieldset>
           <legend>비교할 보장 선택</legend>
           <div id="match-needs" class="review-choices"></div>
@@ -1858,7 +1864,6 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
           <div id="match-existing" class="review-choices"></div>
         </details>
         <div class="match-filters">
-          <label>보험사<select id="match-insurer"></select></label>
           <label>우선 보장<select id="match-priority"></select></label>
           <label>월 예산 (원, 선택)<input type="number" id="match-budget" min="1" step="1" max="999999999" placeholder="제한 없음"></label>
         </div>
@@ -1879,7 +1884,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
     </div>
     <div class="ins-body">
       <section id="ins-list">
-        <button type="button" data-open-plan>특약 자료가 있는 상품으로 설계</button>
+        <button type="button" data-open-plan>등록 상품과 특약 보기</button>
         <form id="ins-form">
           <label>조회 자료<select id="ins-source">
             <option value="kdic">예금자보호 대상 상품</option>
@@ -1910,6 +1915,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         <p>이 브라우저에 저장합니다. 보험사의 판매 안내와 담보 근거를 확인한 뒤 기록하세요.</p>
         <form id="advisor-form">
           <label>검토할 상품<select id="review-record"></select></label>
+          <label>상품 분류<select id="review-line"><option value="">미분류</option></select></label>
           <label>보험사<input id="review-insurer" required maxlength="120"></label>
           <label>상품명 · 버전<input id="review-name" required maxlength="180"></label>
           <fieldset><legend>자료에서 직접 확인한 담보</legend><div id="review-covers" class="review-choices"></div></fieldset>
@@ -1935,6 +1941,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
   <dialog id="plan-dialog" aria-labelledby="plan-title">
     <div class="ins-header"><h2 id="plan-title">보험상품과 특약 선택</h2><button id="plan-close" type="button">닫기</button></div>
     <div class="ins-body plan-body">
+      <label>상품 분류<select id="plan-line"></select></label>
       <p id="plan-status" role="status"></p>
       <button type="button" id="plan-retry" hidden>다시 불러오기</button>
       <div id="plan-fields" hidden>
@@ -1946,7 +1953,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         </section>
         <section id="plan-config" hidden>
           <fieldset><legend id="plan-riders-title" tabindex="-1">특약 선택</legend><div id="plan-options"></div></fieldset>
-          <details class="plan-info"><summary>주계약 보장 내용과 상품 안내</summary><p id="plan-base"></p>
+          <details class="plan-info"><summary>보장 범위와 상품 안내</summary><p id="plan-base"></p>
             <p class="ins-meta"><a id="plan-source" target="_blank" rel="noopener noreferrer">보험사 상품 안내</a> · <span id="plan-date"></span> 확인</p>
           </details>
           <section class="plan-summary"><h3>상담용 구성안</h3><p id="plan-summary-name"></p>

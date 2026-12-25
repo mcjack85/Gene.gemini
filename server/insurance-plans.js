@@ -1,3 +1,5 @@
+import { additionalPlans } from "./insurance-products.js";
+
 // Each option is one selectable unit. Riders which the insurer requires together
 // share an option so they also stay together when removed or exported.
 export const planForDisclosure = new Map([
@@ -9,6 +11,7 @@ export const planForDisclosure = new Map([
 export const plans = [
   {
     id: "aia-premium-cancer-1-2",
+    line: "제3보험",
     insurer: "AIA생명",
     name: "무배당 원스톱 프리미엄 암보험(갱신형)",
     version: "1종 암진단보장 · 2형 일반심사형",
@@ -31,6 +34,7 @@ export const plans = [
   },
   {
     id: "aia-total-health-general",
+    line: "제3보험",
     insurer: "AIA생명",
     name: "무배당 AIA 원스톱 종합건강보험",
     version: "2형 일반심사형 · 암 집중 플랜",
@@ -53,6 +57,7 @@ export const plans = [
   },
   {
     id: "db-medical-2605-cm",
+    line: "제3보험",
     insurer: "DB손해보험",
     name: "무배당 프로미라이프 다이렉트 실손의료비보험2605(CM)",
     version: "2605(CM) · 5세대 실손",
@@ -72,5 +77,6 @@ export const plans = [
         condition: "중증질환 외의 비급여 의료비 중 약관에 해당하는 항목을 보장합니다. 도수치료 등 제외 항목을 확인하세요."
       }
     ]
-  }
+  },
+  ...additionalPlans
 ];

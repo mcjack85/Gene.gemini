@@ -1,6 +1,7 @@
 (() => {
   const el = id => document.getElementById(id);
   const dialog = el("match-dialog"), form = el("match-form"), submit = el("match-submit");
+  const line = el("match-line");
   const insurer = el("match-insurer"), priority = el("match-priority"), budget = el("match-budget");
   const status = el("match-status"), results = el("match-results");
   const labels = COVERAGE_CATEGORIES;
@@ -13,7 +14,8 @@
     return requested().filter(key => !omit.includes(key));
   }
   const optionsFor = (plan, keys) => plan.options.filter(o => o.covers?.some(k => keys.includes(k)));
-  let catalog = [], revision = 0;
+  const hasRider = (plan, key) => plan.optionalCovers?.includes(key) || optionsFor(plan, [key]).length > 0;
+  let plans = [], catalog = [], revision = 0;
 
   function node(tag, text, className) {
     const item = document.createElement(tag);
@@ -58,6 +60,35 @@
       : !needs.length ? "기존 보장을 제외하면 비교할 담보가 없습니다." : "";
   }
 
+  function filterCatalog(reset = false) {
+    catalog = plans.filter(p => !line.value || p.line === line.value);
+    const companies = [...new Set(catalog.map(p => p.insurer))].sort((a, b) => a.localeCompare(b, "ko"));
+    const message = el("match-catalog");
+    message.textContent = "비교 대상 · 보험사 " + companies.length + "곳 · 상품 " + catalog.length + "개";
+    const unreviewed = loadProducts().length - plans.filter(p => p.saleUrl).length;
+    if (unreviewed > 0) message.textContent += " · 미검토·판매 종료 등 " + unreviewed + "개 제외";
+    const selectedCompany = insurer.value;
+    insurer.replaceChildren(new Option("전체 보험사", ""));
+    for (const name of companies) insurer.add(new Option(name, name));
+    if (!reset && companies.includes(selectedCompany)) insurer.value = selectedCompany;
+    const selected = reset ? [] : requested();
+    const active = el("match-needs"), extra = el("match-unlisted");
+    active.replaceChildren();
+    extra.replaceChildren();
+    for (const key of Object.keys(labels)) {
+      const available = catalog.some(p => p.covers.includes(key) || hasRider(p, key));
+      if (!available && line.value) continue;
+      checkbox(available ? active : extra, key, selected.includes(key));
+    }
+    el("match-extra").hidden = !extra.children.length;
+    budget.disabled = !catalog.some(p => p.premium);
+    if (budget.disabled) budget.value = "";
+    el("match-budget-info").textContent = budget.disabled
+      ? "이 분류에는 월 예시 보험료가 없어 예산 비교를 사용할 수 없습니다."
+      : "예산을 입력하면 월 예시 보험료가 예산 이내인 상품만 비교합니다. 예시별 산출 조건을 확인하세요.";
+    update();
+  }
+
   async function load() {
     const seq = ++revision;
     submit.disabled = true;
@@ -67,34 +98,12 @@
     message.textContent = "상품 자료를 확인하고 있습니다.";
     form.hidden = true;
     try {
-      const plans = await window.loadInsurancePlans();
+      const data = await window.loadInsurancePlans();
       if (!dialog.open || seq !== revision) return;
-      const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
-      catalog = plans.filter(p => p.checked <= today && Array.isArray(p.covers));
-      const companies = [...new Set(catalog.map(p => p.insurer))].sort((a, b) => a.localeCompare(b, "ko"));
-      message.textContent = "비교 대상 · 보험사 " + companies.length + "곳 · 상품 " + catalog.length + "개";
-      const unreviewed = loadProducts().length - catalog.filter(p => p.saleUrl).length;
-      if (unreviewed > 0) message.textContent += " · 미검토·판매 종료 등 " + unreviewed + "개 제외";
-      const selectedCompany = insurer.value;
-      insurer.replaceChildren(new Option("전체 보험사", ""));
-      for (const name of companies) insurer.add(new Option(name, name));
-      if (companies.includes(selectedCompany)) insurer.value = selectedCompany;
-      const selected = requested();
-      const active = el("match-needs"), extra = el("match-unlisted");
-      active.replaceChildren();
-      extra.replaceChildren();
-      for (const key of Object.keys(labels)) {
-        const available = catalog.some(p => p.covers.includes(key) || optionsFor(p, [key]).length);
-        checkbox(available ? active : extra, key, selected.includes(key));
-      }
-      el("match-extra").hidden = !extra.children.length;
-      budget.disabled = !catalog.some(p => p.premium);
-      if (budget.disabled) budget.value = "";
-      el("match-budget-info").textContent = budget.disabled
-        ? "등록된 월 예시 보험료가 없어 예산 비교는 사용할 수 없습니다."
-        : "예산을 입력하면 등록된 월 예시 보험료가 예산 이내인 상품만 비교합니다. 예시별 산출 조건을 확인하세요.";
+      plans = data.filter(p => Array.isArray(p.covers));
+      fillInsuranceLines(line, plans, line.value);
+      filterCatalog();
       form.hidden = false;
-      update();
     } catch {
       if (seq === revision) message.textContent = "자료를 불러오지 못했습니다. 로그인과 서버 연결을 확인해 주세요.";
     }
@@ -114,9 +123,9 @@
     const missing = needs.filter(k => !matched.includes(k));
     const title = node("h4", plan.name);
     const extent = missing.length ? "일부 확인" : "전체 확인";
-    card.append(title, node("p", plan.version + " · " + plan.checked + " 자료", "match-source"),
+    card.append(title, node("p", plan.line + " · " + plan.version + " · " + plan.checked + " 자료", "match-source"),
       node("strong", extent + " · 요청 담보 " + needs.length + "개 중 " + matched.length + "개"));
-    if (base.length) card.append(node("p", "주계약 · " + names(base)));
+    if (base.length) card.append(node("p", (plan.bundled ? "기본 구성(의무부가 포함) · " : "기본 보장 · ") + names(base)));
     if (riders.length) card.append(node("p", "특약 선택 시 · " + names(riders)));
     if (reviewed.length) card.append(node("p", "설계사 확인 · " + names(reviewed) + " (주계약·특약 구분 확인 필요)"));
     if (priority.value) card.append(node("p", "우선 보장 · " + labels[priority.value] +
@@ -169,7 +178,7 @@
     for (const plan of catalog) {
       if (insurer.value && insurer.value !== plan.insurer) continue;
       const covered = needs.filter(key => plan.covers.includes(key));
-      const riders = needs.filter(key => !covered.includes(key) && optionsFor(plan, [key]).length);
+      const riders = needs.filter(key => !covered.includes(key) && hasRider(plan, key));
       if (!covered.length && !riders.length) continue;
       if (budget.value && !plan.premium) { ++unknown; continue; }
       if (budget.value && plan.premium > budget.valueAsNumber) { ++over; continue; }
@@ -213,7 +222,7 @@
     }
   };
 
-  form.oninput = update;
+  form.oninput = event => event.target === line ? filterCatalog(true) : update();
   for (const button of document.querySelectorAll("[data-open-ai-match]")) {
     button.onclick = () => {
       form.reset();

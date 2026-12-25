@@ -25,6 +25,7 @@
     }
     return Array.from(group.querySelectorAll("input"));
   }
+  for (const line of INSURANCE_LINES) el("review-line").add(new Option(line, line));
   const needs = choices("advisor-needs");
   const covers = choices("review-covers");
   const selected = inputs => inputs.filter(input => input.checked).map(input => input.value);
@@ -90,6 +91,7 @@
     const p = loadProducts().find(p => p.id === record.value);
     baseline = JSON.stringify(p);
     const r = p?.review || {};
+    el("review-line").value = INSURANCE_LINES.includes(r.line) ? r.line : "";
     el("review-insurer").value = p?.insurer || "";
     el("review-name").value = p?.name || "";
     el("review-sale").value = r.sale || "";
@@ -139,6 +141,7 @@
     .map(p => ({
       id: "local-" + p.id, insurer: p.insurer, name: p.name, version: "설계사 검토 자료",
       base: p.review.note, checked: p.review.date, url: publicLink(p.review.coverUrl), exclusive: true,
+      line: INSURANCE_LINES.includes(p.review.line) ? p.review.line : "미분류",
       saleUrl: publicLink(p.review.saleUrl), covers: p.review.covers,
       premium: Number.isSafeInteger(p.review.premium) && p.review.premium > 0 ? p.review.premium : null,
       options: combinations(p.review, p).map((option, i) => ({ ...option, id: String(i) }))
@@ -159,7 +162,7 @@
       return;
     }
     const name = el("review-name").value.trim(), insurer = el("review-insurer").value.trim();
-    const review = { sale: el("review-sale").value, date: el("review-date").value, end: el("review-end").value, covers: selected(covers),
+    const review = { line: el("review-line").value, sale: el("review-sale").value, date: el("review-date").value, end: el("review-end").value, covers: selected(covers),
       saleUrl: el("review-sale-url").value.trim(), coverUrl: el("review-cover-url").value.trim(), note: el("review-note").value.trim() };
     if (el("review-premium").value) review.premium = el("review-premium").valueAsNumber;
     const p = { ...old, id: old?.id || crypto.randomUUID(), name, insurer, review };
