@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import express from "express";
 import { createCatalog, createInsuranceRouter } from "./insurance.js";
+import { matchInsurance } from "./insurance-match.js";
+import { plans } from "./insurance-plans.js";
+import { listedId } from "./insurance-sources.js";
+import coverages from "../public/insurance-coverages.js";
 
 // Official response shapes, with invented company names and rates for these tests.
 function response(item, page, total = item.length) {
@@ -80,7 +84,8 @@ test("only reviewed disclosures link to rider plans, and stopped versions have n
   const { planId } = await read("/products/" + reviewed.id);
   assert.equal(plans.find(p => p.id === planId).insurer, "DB손해보험");
   assert.equal((await read("/products/another-version")).planId, null);
-  reviewed.stopped = "2026-11-01";
+  catalog.state.medical.products = [{ ...reviewed, stopped: "2026-11-01" }];
+  assert.ok(!(await read("/plans")).plans.some(p => p.id === planId));
   assert.equal((await read("/products/" + reviewed.id)).planId, null);
 });
 
@@ -109,4 +114,106 @@ test("customer coverage search uses the disclosed rate rows, including after ref
   medical.products = [{ ...product, rates: [{ coverage: "질병급여" }] }];
   assert.equal((await search("상해급여")).total, 0);
   assert.equal((await search("질병급여")).total, 1);
+});
+
+const request = {
+  needs: ["medical", "cancer_general", "cancer_direct"],
+  priority: "cancer_general",
+  products: [
+    { company: 0, base: ["medical"], riders: ["cancer_direct"], reviewed: [] },
+    { company: 0, base: ["cancer_general"], riders: [], reviewed: [] },
+    { company: 0, base: [], riders: [], reviewed: ["cancer_general"] },
+    { company: 1, base: ["medical"], riders: [], reviewed: [] }
+  ]
+};
+const validPicks = [
+  { id: 2, focus: "cancer_general", check: "start" },
+  { id: 3, focus: "medical", check: "limit" }
+];
+
+test("AI selects a representative per insurer, keeping all alternatives and only known facts", async () => {
+  let input;
+  const answer = await matchInsurance(request, async (_, prompt) => {
+    input = JSON.parse(prompt);
+    return JSON.stringify({ picks: validPicks, text: "unverified claims" });
+  });
+  assert.equal(input.needs.medical, "실손의료비");
+  assert.deepEqual(input.products[2], { id: 2, ...request.products[2] });
+  assert.equal(answer.mode, "ai");
+  assert.deepEqual(answer.groups.map(g => g.ids), [[2, 1, 0], [3]]);
+  assert.equal(answer.groups[0].focus, "cancer_general");
+  assert.match(answer.groups[0].question, /감액/);
+  assert.doesNotMatch(JSON.stringify(answer), /unverified claims/);
+});
+
+test("invalid picks, mismatched coverage, missing insurers and provider errors fall back to rules", async () => {
+  const fallback = await matchInsurance(request);
+  assert.equal(fallback.reason, "unconfigured");
+  assert.deepEqual(fallback.groups, [{ ids: [1, 2, 0] }, { ids: [3] }]);
+  const [first, second] = validPicks;
+  for (const picks of [
+    [first], [first, first], [{ ...first, id: 22 }, second],
+    [{ ...first, id: 0, focus: "medical" }, second],
+    [{ ...first, focus: "medical" }, second], [{ ...first, check: "rider" }, second],
+    [{ ...first, check: "not allowed" }, second]
+  ]) {
+    const result = await matchInsurance(request, async () => JSON.stringify({ picks }));
+    assert.equal(result.mode, "rules");
+    assert.deepEqual(result.groups, fallback.groups);
+  }
+  for (const choose of [async () => "invalid", async () => { throw Error("timeout"); }]) {
+    const result = await matchInsurance(request, choose);
+    assert.equal(result.mode, "rules");
+    assert.deepEqual(result.groups, fallback.groups);
+  }
+});
+
+test("insurance matching rejects customer data, unknown fields and unrequested coverages before calling AI", async () => {
+  const p = request.products[0];
+  const reject = async body => {
+    const result = await matchInsurance(body, () => assert.fail("unexpected call"));
+    assert.equal(result, null);
+  };
+  for (const invalid of [null, { ...request, gene_states: {} }, { ...request, prompt: "free text" },
+    { ...request, priority: "liver" }, { ...request, needs: ["medical", "__proto__"] },
+    { ...request, products: Array(201).fill(p) }]) await reject(invalid);
+  for (const extra of [{ name: "private" }, { note: "private" }, { company: "name" },
+    { base: ["medical", "medical"] }, { reviewed: ["liver"] }, { riders: ["medical"] }]) {
+    await reject({ ...request, products: [{ ...p, ...extra }] });
+  }
+});
+
+test("matching route requires authentication and never caches results", async t => {
+  const app = express();
+  app.use(express.json());
+  app.use(createInsuranceRouter(createCatalog({}), async h => ({ ok: h === "Bearer test" }),
+    async () => JSON.stringify({ picks: validPicks })));
+  const server = await new Promise(resolve => {
+    const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
+  });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const post = (body, authorization) => fetch("http://127.0.0.1:" + server.address().port + "/match", {
+    method: "POST", headers: { "content-type": "application/json", authorization }, body: JSON.stringify(body)
+  });
+  assert.equal((await post(request, "")).status, 401);
+  assert.equal((await post({ ...request, name: "client" }, "Bearer test")).status, 400);
+  const res = await post(request, "Bearer test");
+  assert.equal(res.headers.get("cache-control"), "no-store");
+  assert.equal((await res.json()).mode, "ai");
+});
+
+test("catalog references use known codes and keep rider-only covers separate", async () => {
+  for (const p of plans) {
+    const keys = [...p.covers, ...p.options.flatMap(o => o.covers)];
+    assert.ok(keys.length);
+    assert.ok(keys.every(k => Object.hasOwn(coverages, k)));
+    assert.equal(new Set(keys).size, keys.length);
+  }
+  const catalog = createCatalog({ key: "test/key+", clock: () => time, fetcher: fixture });
+  await catalog.refresh();
+  const products = catalog.state.kdic.products;
+  const stopped = products.find(p => p.stopped);
+  const listed = products.find(p => !p.stopped && p.insurer === stopped.insurer);
+  assert.notEqual(stopped.id, listed.id);
+  assert.equal(listedId(stopped), listed.id);
 });

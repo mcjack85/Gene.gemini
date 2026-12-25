@@ -44,7 +44,7 @@
 
   function documented(p) {
     const r = p.review;
-    return p.name && p.insurer && r?.sale === "active" && dated(r.date) && r.date <= today() && publicLink(r.saleUrl)
+    return typeof p.name === "string" && p.name.trim() && typeof p.insurer === "string" && p.insurer.trim() && r?.sale === "active" && dated(r.date) && r.date <= today() && publicLink(r.saleUrl)
       && publicLink(r.coverUrl) && typeof r.note === "string" && r.note.trim()
       && Array.isArray(r.covers) && r.covers.length > 0;
   }
@@ -99,6 +99,7 @@
     el("review-sale-url").value = r.saleUrl || "";
     el("review-cover-url").value = r.coverUrl || "";
     el("review-note").value = r.note || "";
+    el("review-premium").value = r.premium || "";
     el("review-combinations").replaceChildren();
     for (const option of combinations(r, p)) addCombination(option);
     for (const box of covers) box.checked = Array.isArray(r.covers) && r.covers.includes(box.value);
@@ -133,11 +134,13 @@
   }
   el("review-add-combination").onclick = () => addCombination();
 
-  window.getReviewedInsurancePlans = () => loadProducts().filter(p => documented(p) &&
-    (!p.review.end || (dated(p.review.end) && p.review.end >= today())) && combinations(p.review, p).length)
+  window.getReviewedInsuranceProducts = () => loadProducts().filter(p => documented(p) &&
+    (!p.review.end || (dated(p.review.end) && p.review.end >= today())))
     .map(p => ({
       id: "local-" + p.id, insurer: p.insurer, name: p.name, version: "설계사 검토 자료",
       base: p.review.note, checked: p.review.date, url: publicLink(p.review.coverUrl), exclusive: true,
+      saleUrl: publicLink(p.review.saleUrl), covers: p.review.covers,
+      premium: Number.isSafeInteger(p.review.premium) && p.review.premium > 0 ? p.review.premium : null,
       options: combinations(p.review, p).map((option, i) => ({ ...option, id: String(i) }))
     }));
 
@@ -158,6 +161,7 @@
     const name = el("review-name").value.trim(), insurer = el("review-insurer").value.trim();
     const review = { sale: el("review-sale").value, date: el("review-date").value, end: el("review-end").value, covers: selected(covers),
       saleUrl: el("review-sale-url").value.trim(), coverUrl: el("review-cover-url").value.trim(), note: el("review-note").value.trim() };
+    if (el("review-premium").value) review.premium = el("review-premium").valueAsNumber;
     const p = { ...old, id: old?.id || crypto.randomUUID(), name, insurer, review };
     const rows = [...el("review-combinations").children];
     if (rows.length && old && (old.name !== name || old.insurer !== insurer)) {
@@ -195,14 +199,24 @@
   };
   record.onchange = loadEditor;
   el("advisor-needs").onchange = draw;
+  function openReview(edit, product) {
+    for (const box of needs) box.checked = false;
+    el("advisor-editor").open = edit;
+    const current = product && loadProducts().find(p => p.insurer === product.insurer && p.name === product.name);
+    listRecords(current?.id);
+    if (product && !current) {
+      el("review-insurer").value = product.insurer;
+      el("review-name").value = product.name;
+      el("review-sale").value = "unknown";
+      feedback.textContent = "공시 목록에서 가져왔습니다. 판매 상태와 담보를 확인한 뒤 근거를 등록하세요.";
+    }
+    draw();
+    dialog.showModal();
+    if (edit) el("review-record").focus();
+  }
+  window.reviewDisclosedProduct = product => openReview(true, product);
   for (const button of document.querySelectorAll("[data-advisor-insurance]")) {
-    button.onclick = () => {
-      for (const box of needs) box.checked = false;
-      el("advisor-editor").open = false;
-      listRecords();
-      draw();
-      dialog.showModal();
-    };
+    button.onclick = () => openReview(!!button.closest("#match-dialog"));
   }
   window.addEventListener("storage", event => {
     if (dialog.open && (!event.key || event.key === PRODUCTS_KEY)) draw();

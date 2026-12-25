@@ -9,6 +9,7 @@
   let active;
   let company;
   let requestedId;
+  let requestedOptions = [];
   let request = 0;
 
   function selectedOptions() {
@@ -51,6 +52,7 @@
       checkbox.type = active.exclusive ? "radio" : "checkbox";
       if (active.exclusive) checkbox.name = "plan-combination";
       checkbox.value = option.id;
+      checkbox.checked = !active.exclusive && active.id === requestedId && requestedOptions.includes(option.id);
       const text = document.createElement("span");
       const names = document.createElement("strong");
       names.textContent = option.names.join(" + ");
@@ -92,6 +94,16 @@
     displayProduct(catalog.find(p => p.insurer === company && p.id === id));
   }
 
+  window.loadInsurancePlans = async () => {
+    const token = await getAccessToken();
+    const res = await fetch(API_BASE + "/api/insurance/plans", {
+      headers: token ? { Authorization: "Bearer " + token } : {}, cache: "no-store"
+    });
+    if (!res.ok) throw new Error(res.status === 401 ? "로그인 후 다시 조회해 주세요." : "특약 자료를 불러올 수 없습니다.");
+    const { plans } = await res.json();
+    return [...plans, ...window.getReviewedInsuranceProducts()];
+  };
+
   async function load() {
     const seq = ++request;
     active = null;
@@ -99,14 +111,9 @@
     el("plan-retry").hidden = true;
     status.textContent = "상품별 특약 자료를 불러오는 중입니다.";
     try {
-      const token = await getAccessToken();
-      const res = await fetch(API_BASE + "/api/insurance/plans", {
-        headers: token ? { Authorization: "Bearer " + token } : {}, cache: "no-store"
-      });
-      if (!res.ok) throw new Error(res.status === 401 ? "로그인 후 다시 조회해 주세요." : "특약 자료를 불러올 수 없습니다.");
-      const { plans } = await res.json();
+      const plans = await window.loadInsurancePlans();
       if (seq !== request || !dialog.open) return;
-      catalog = [...plans, ...window.getReviewedInsurancePlans()];
+      catalog = plans.filter(p => p.options.length);
       const companies = [...new Set(catalog.map(p => p.insurer))];
       insurer.replaceChildren(...companies.map(name => choice(name, name)));
       const preset = catalog.find(p => p.id === requestedId);
@@ -127,6 +134,7 @@
     const entry = event.target.closest("[data-open-plan]");
     if (!entry) return;
     requestedId = entry.dataset.openPlan;
+    requestedOptions = (entry.dataset.matchOptions || "").split(",");
     dialog.showModal();
     load();
   });

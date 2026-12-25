@@ -104,6 +104,12 @@
       } else {
         detail.append(node("p", "이 공시상품에 연결된 특약 구성 자료가 없습니다.", "ins-meta"));
       }
+      if (!p.stopped && !data.planId) {
+        const review = node("button", "AI 매칭용 상품 자료 검토");
+        review.type = "button";
+        review.onclick = () => window.reviewDisclosedProduct(p);
+        detail.append(review);
+      }
       if (p.source === "medical") {
         detail.append(node("p", "공시 기준일 " + p.asOf));
         showRates(p.rates);

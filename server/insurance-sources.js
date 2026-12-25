@@ -20,6 +20,13 @@ function identifier(parts) {
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 32);
 }
 
+// KDIC includes the stop date in the snapshot ID. Recreate the ID used
+// when the same version was still listed without a stop date.
+export function listedId(product) {
+  const { source, sector, insurer, name, type, registered } = product;
+  return source === "kdic" ? identifier([source, sector, insurer, name, type, registered, null]) : product.id;
+}
+
 // Publish only complete pages for one collection. Keep API keys out of error messages.
 export class PublicationError extends Error {}
 

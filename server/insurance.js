@@ -1,7 +1,8 @@
 import express from "express";
+import { matchInsurance } from "./insurance-match.js";
 import { plans, planForDisclosure } from "./insurance-plans.js";
 import pg from "pg";
-import { PublicationError, sources } from "./insurance-sources.js";
+import { listedId, PublicationError, sources } from "./insurance-sources.js";
 
 // 13:10 KST marks the next refresh window, after the FSC publication time.
 function publicationWindow(time) {
@@ -69,7 +70,7 @@ export function createCatalog({ key, db, fetcher = fetch, clock = Date.now }) {
   return { state, refresh };
 }
 
-export function createInsuranceRouter(catalog, verify) {
+export function createInsuranceRouter(catalog, verify, choose) {
   const router = express.Router();
   const coverageIndex = new WeakMap();
   function medicalCoverages(products) {
@@ -94,7 +95,24 @@ export function createInsuranceRouter(catalog, verify) {
     if (!(await verify(req.headers.authorization)).ok) return res.status(401).json({ error: "로그인 후 다시 조회해 주세요." });
     next();
   });
-  router.get("/plans", (_req, res) => res.json({ plans }));
+  const stoppedIndex = new WeakMap();
+  router.get("/plans", (_req, res) => {
+    const stopped = new Set();
+    for (const { products } of Object.values(catalog.state)) {
+      if (!stoppedIndex.has(products)) {
+        const ids = products.filter(p => p.stopped)
+          .map(p => planForDisclosure.get(p.id) || planForDisclosure.get(listedId(p))).filter(Boolean);
+        stoppedIndex.set(products, ids);
+      }
+      for (const id of stoppedIndex.get(products)) stopped.add(id);
+    }
+    res.json({ plans: plans.filter(p => !stopped.has(p.id)) });
+  });
+  router.post("/match", async (req, res) => {
+    const result = await matchInsurance(req.body, choose);
+    if (!result) return res.status(400).json({ error: "담보와 상품 조건을 확인해 주세요." });
+    res.json(result);
+  });
   router.get("/products", (req, res) => {
     const { source = "kdic", insurer = "", q = "", coverage = "", page = "1" } = req.query;
     if ([source, insurer, q, page, coverage].some(v => typeof v !== "string" || v.length > 160) || !Object.hasOwn(sources, source) || (coverage && source !== "medical")
@@ -125,12 +143,12 @@ export function createInsuranceRouter(catalog, verify) {
   return router;
 }
 
-export function mountInsurance(app, verify) {
+export function mountInsurance(app, verify, choose) {
   const connectionString = process.env.INSURANCE_DATABASE_URL;
   const db = connectionString ? new pg.Pool({ connectionString, max: 2, connectionTimeoutMillis: 10000 }) : null;
   db?.on("error", () => console.warn("[보험 공시] 저장소 연결이 끊겼습니다."));
   const catalog = createCatalog({ key: process.env.DATA_GO_KR_SERVICE_KEY, db });
-  app.use("/api/insurance", createInsuranceRouter(catalog, verify));
+  app.use("/api/insurance", createInsuranceRouter(catalog, verify, choose));
   catalog.refresh();
   setInterval(catalog.refresh, 5 * 60000).unref();
 }

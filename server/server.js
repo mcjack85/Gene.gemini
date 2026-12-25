@@ -45,7 +45,7 @@ const SYSTEM_INSTRUCTION = `당신은 유전자 검사 결과를 일반인이 �
 4. 제공된 유전자·유전자형 데이터에만 근거해 설명하고, 없는 수치나 과장된 효능을 지어내지 않습니다.
 5. 변이는 '이형접합(주의)'과 '동형접합(고위험)'의 의미 차이를 구분해 설명합니다.
 6. 영양제·생활습관은 타깃 유전자와 작용 기전을 함께 적어 근거를 보여줍니다.
-7. 보험 설계: 프롬프트에 "등록 상품 후보" 목록이 주어지면 반드시 그 목록 안의 상품만 추천하고, 목록에 없는 상품명·보험사·보험료·수치는 절대 지어내지 않습니다. 목록이 없으면 특정 상품명 없이 일반적 담보 유형과 권장 방향만 설명합니다. 최종 가입 권유는 등록된 설계사의 판단임을 전제로 합니다.
+7. 유전정보로 특정 보험 상품이나 가입 조건을 추천하지 않습니다. 보장 확인을 요청받으면 고객이 직접 담보를 선택해 별도의 ‘보험사별 AI 상품 매칭’에서 비교하는 방법만 안내합니다.
 8. 리포트 맨 끝에 한 줄로 다음 고지를 넣습니다:
    "※ 본 리포트는 의학적 진단이 아닌 건강관리 참고용이며, 정확한 진단·치료는 의료기관 상담이 필요합니다."
 9. 섹션 제목은 ## 또는 ### 로, 핵심어는 굵게 강조해 가독성을 높입니다.`;
@@ -79,7 +79,60 @@ app.use(express.json({ limit: "1mb" }));
 
 // 정적 프론트엔드 호스팅 (../public)
 app.use(express.static(path.join(__dirname, "..", "public")));
-mountInsurance(app, verifySupabaseToken);
+mountInsurance(app, verifySupabaseToken, ACTIVE_KEY ? chooseInsurance : null);
+
+function modelRequest(instruction, prompt, json = false) {
+  // 제공자별로 엔드포인트 / 헤더 / 요청본문 / 응답파서를 다르게 구성
+  let url, reqHeaders, requestBody, parseText;
+  const temperature = json ? 0 : 0.65;
+  if (USE_OPENAI) {
+    // ── GPT (OpenAI Chat Completions) ──
+    url = "https://api.openai.com/v1/chat/completions";
+    reqHeaders = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${OPENAI_API_KEY}`
+    };
+    requestBody = JSON.stringify({
+      model: OPENAI_MODEL,
+      messages: [
+        { role: "system", content: instruction },
+        { role: "user", content: prompt }
+      ],
+      temperature,
+      top_p: 0.95,
+      ...(json && { response_format: { type: "json_object" } }),
+      max_tokens: 8192
+    });
+    parseText = (data) => data?.choices?.[0]?.message?.content || "";
+  } else {
+    // ── Gemini (기본) ──
+    url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      GEMINI_MODEL
+    )}:generateContent?key=${GEMINI_API_KEY}`;
+    reqHeaders = { "Content-Type": "application/json" };
+    requestBody = JSON.stringify({
+      systemInstruction: { parts: [{ text: instruction }] },
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature, topP: 0.95, maxOutputTokens: 8192,
+        ...(json && { responseMimeType: "application/json" })
+      }
+    });
+    parseText = (data) =>
+      data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
+  }
+  return { url, reqHeaders, requestBody, parseText };
+}
+
+// 상품 매칭은 별도 지시문과 구조화된 입력만 사용합니다. 실패 시 조건 비교로 전환합니다.
+async function chooseInsurance(instruction, prompt) {
+  const { url, reqHeaders, requestBody, parseText } = modelRequest(instruction, prompt, true);
+  const response = await fetch(url, {
+    method: "POST", headers: reqHeaders, body: requestBody, signal: AbortSignal.timeout(20000)
+  });
+  if (!response.ok) throw new Error("보험 매칭 응답 오류");
+  return parseText(await response.json());
+}
 
 // 헬스 체크
 app.get("/api/health", (req, res) => {
@@ -107,40 +160,7 @@ app.post("/api/analyze", async (req, res) => {
       return res.status(400).json({ error: "유효한 prompt가 필요합니다." });
     }
 
-    // 제공자별로 엔드포인트 / 헤더 / 요청본문 / 응답파서를 다르게 구성
-    let url, reqHeaders, requestBody, parseText;
-    if (USE_OPENAI) {
-      // ── GPT (OpenAI Chat Completions) ──
-      url = "https://api.openai.com/v1/chat/completions";
-      reqHeaders = {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${OPENAI_API_KEY}`
-      };
-      requestBody = JSON.stringify({
-        model: OPENAI_MODEL,
-        messages: [
-          { role: "system", content: SYSTEM_INSTRUCTION },
-          { role: "user", content: prompt }
-        ],
-        temperature: 0.65,
-        top_p: 0.95,
-        max_tokens: 8192
-      });
-      parseText = (data) => data?.choices?.[0]?.message?.content || "";
-    } else {
-      // ── Gemini (기본) ──
-      url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        GEMINI_MODEL
-      )}:generateContent?key=${GEMINI_API_KEY}`;
-      reqHeaders = { "Content-Type": "application/json" };
-      requestBody = JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.65, topP: 0.95, maxOutputTokens: 8192 }
-      });
-      parseText = (data) =>
-        data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
-    }
+    const { url, reqHeaders, requestBody, parseText } = modelRequest(SYSTEM_INSTRUCTION, prompt);
 
     // 일시적 과부하(503)/레이트리밋(429)은 짧은 백오프로 자동 재시도.
     // 각 시도는 TIMEOUT_MS 안에 끝나지 않으면 중단(무한 대기 방지).
