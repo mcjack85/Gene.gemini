@@ -525,7 +525,10 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
     // 결과지 돌연변이 표의 첫 등장 순서. 메틸화 검사는 별도 판정 방식이다.
     // rs No..pdf의 유전자별 참고 목록. 키는 검사 카드 ID이며 P53과 TP53은 별도 항목이다.
     const rsReferences = {
-      APOE: { ids: ["rs7412"], pending: ["rs4293258"] },
+      APOE: { byDisease: {
+        "고지혈증": "rs4293258",
+        "알츠하이머병": "rs7412"
+      } },
       BRCA1: { ids: ["rs80357318"] },
       BRCA2: { ids: ["rs144848"] },
       ACE: { ids: ["rs4341"] },
@@ -539,9 +542,12 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
     function rsLabel(id) {
       const ref = rsReferences[id];
       if (!ref) return "";
+      if (ref.byDisease) {
+        const pairs = Object.entries(ref.byDisease).map(([disease, rs]) => disease + " " + rs);
+        return "제공 자료 기준 · " + pairs.join(" · ") + " (질환별 연관성 미검증)";
+      }
       const note = ref.ids.length > 1 ? " (검사 위치 미확정)" : "";
-      const pending = ref.pending ? " · 추가 번호 확인 중" : "";
-      return "참고 " + ref.ids.join(", ") + note + pending;
+      return "참고 " + ref.ids.join(", ") + note;
     }
 
     function marker(id, alleles, category, desc) {
@@ -798,7 +804,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       if (references.length) {
         prompt += "[제공 자료의 유전자별 rsID 참고 목록]\n" + references.join("\n") + "\n";
       }
-      prompt += "참고 번호는 개인의 검사 위치나 변이 보유를 확정하지 않습니다. 유전자형을 특정 rsID에 임의로 배정하거나 접합 상태만으로 위험도를 단정하지 마세요. 미제공 번호는 추정하거나 반복 요청하지 말고 해석 한계를 명시하세요.\n\n";
+      prompt += "질환별 번호는 제공 자료의 분류로만 표시하고 질환 위험 추정에 사용하지 마세요. 참고 번호는 개인의 검사 위치나 변이 보유를 확정하지 않습니다. 유전자형을 특정 rsID에 임의로 배정하거나 접합 상태만으로 위험도를 단정하지 마세요. 미제공 번호는 추정하거나 반복 요청하지 말고 해석 한계를 명시하세요.\n\n";
 
       prompt += `위 검사 결과를 바탕으로 다음 사항들을 전문적이고 알기 쉽게 정리한 종합 상담 리포트를 작성해줘:\n\n`;
       prompt += `1. **개별 유전자 역할, 변이 반응 및 대처 방안 (마크다운 표 형식)**\n`;
