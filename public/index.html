@@ -146,11 +146,11 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">성별 및 연령대</label>
-            <input type="text" id="user-info" class="w-full text-sm px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="예: 30대 여성" value="30대 여성">
+            <input type="text" id="user-info" class="w-full text-sm px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="예: 30대 여성" value="여성">
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">상담 목적 및 중점 관심 질환</label>
-            <input type="text" id="user-note" class="w-full text-sm px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="예: 소화기 점막, 혈관 건강 집중 점검" value="소화기 점막, 심뇌혈관 및 해독 대사 리스크 점검">
+            <input type="text" id="user-note" class="w-full text-sm px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="예: 소화기 점막, 혈관 건강 집중 점검" value="">
           </div>
         </div>
       </div>
@@ -295,7 +295,7 @@
         <button id="btn-close-batch" class="text-slate-400 hover:text-slate-700 text-lg font-bold">✕</button>
       </div>
       <p class="text-xs text-slate-500 mb-3">
-        상담 메모나 검사지에 적힌 텍스트(예: <code class="bg-slate-100 text-slate-800 px-1 py-0.5 rounded">IL1B:TT CDH1:AA GSTP:+- ACE:ID MLH1:A</code> 등)를 그대로 붙여넣으시면 47개 검사항목의 3단계 상태가 자동 인식되어 적용됩니다.
+        상담 메모나 검사지에 적힌 텍스트(예: <code class="bg-slate-100 text-slate-800 px-1 py-0.5 rounded">"IL-1B":TT CDH1:AA GSTP:+- ACE:ID MLH1:A</code> 등)를 그대로 붙여넣으시면 47개 검사항목의 3단계 상태가 자동 인식되어 적용됩니다.
       </p>
       <textarea id="batch-input" rows="8" placeholder="예시:
 IL1B : TT
@@ -522,724 +522,116 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       });
     }
 
-    // 첨부 시트와 100% 동일한 순서로 정렬된 46개 유전자 DB (1번 IL1B ~ 46번 UMOD)
+    // 결과지 돌연변이 표의 첫 등장 순서. 메틸화 검사는 별도 판정 방식이다.
+    function marker(id, alleles, category, desc) {
+      const [a, b] = alleles;
+      const [normal, hetero, homo] = id === "APOE"
+        ? ["E2E2/E2E3/E3E3", "E2E4/E3E4", "E4E4"]
+        : [a + a, a + b, b + b];
+      return { id, name: id, category, desc, levels: {
+        NORMAL: { genotype: normal },
+        HETERO: { genotype: hetero },
+        HOMO: { genotype: homo }
+      }};
+    }
+
+    const legacyIds = { "IL-1B": "IL1B", "IL-1RN": "1L-1RN", "IL-17A": "1L-17A", MTHFR1: "MTFHR1" };
+
     const FEMALE_GENE_DATABASE = [
-      { 
-        id: "IL1B", name: "IL1B", category: "CANCER", desc: "인터루킨-1β / 위점막 과염증 및 헬리코박터 위암 감수성",
-        levels: {
-          NORMAL: { genotype: "CC", label: "정상 (CC/C)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "1L-1RN", name: "1L-1RN (IL1RN)", category: "DETOX", desc: "IL-1 수용체 길항제 / 염증 종료 브레이크",
-        levels: {
-          NORMAL: { genotype: "L", label: "정상 (L/LL)" },
-          HETERO: { genotype: "LS", label: "이형접합 (LS)" },
-          HOMO:   { genotype: "SS", label: "동형접합 (SS)" }
-        }
-      },
-      { 
-        id: "1L-17A", name: "1L-17A", category: "DETOX", desc: "면역 염증 사이토카인 / 자가면역 및 만성 염증",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "CDH1", name: "CDH1", category: "CANCER", desc: "E-Cadherin / 세포접착 유지, 미만성 위암·소엽성 유방암",
-        levels: {
-          NORMAL: { genotype: "GG", label: "정상 (GG/G)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "MLH1", name: "MLH1", category: "CANCER", desc: "DNA 불일치 복제 오류 복구(MMR) / 대장암·부인과암 (A정상/GG변이)",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "TP53", name: "TP53", category: "CANCER", desc: "유전체의 수호자 / 손상 DNA 복구 및 암세포 사멸 유도 (TP53)",
-        levels: {
-          NORMAL: { genotype: "CC", label: "정상 (CC/C)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "APC2", name: "APC2", category: "CANCER", desc: "Wnt/β-catenin 신호 억제 / 대장 상피세포 비정상 증식 차단",
-        levels: {
-          NORMAL: { genotype: "TT", label: "정상 (TT/T)" },
-          HETERO: { genotype: "TC", label: "이형접합 (TC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "ERBB2", name: "ERBB2 (HER2)", category: "CANCER", desc: "표피성장인자 수용체 / 유방·소화기암 진행 및 증식 촉진",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "K-RAS", name: "K-RAS", category: "CANCER", desc: "세포 분열 조절 스위치 / 대장·췌장·폐암 악성 증식",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GT", label: "이형접합 (GT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "APC", name: "APC", category: "CANCER", desc: "가족성 대장용종증 및 소화기 점막 종양 억제 유전자",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "GSTP", name: "GSTP (GSTP1)", category: "DETOX", desc: "2상 해독 효소 (글루타치온 포합) / 폐·간·점막 독소 배출",
-        levels: {
-          NORMAL: { genotype: "+", label: "정상 (+/++)" },
-          HETERO: { genotype: "+-", label: "이형접합 (+-)" },
-          HOMO:   { genotype: "--", label: "동형결손 (--)" }
-        }
-      },
-      { 
-        id: "CYP1A1", name: "CYP1A1", category: "DETOX", desc: "1상 산화 대사 (탄 음식·담배 연기 PAHs 활성화)",
-        levels: {
-          NORMAL: { genotype: "T", label: "정상 (T/TT)" },
-          HETERO: { genotype: "TC", label: "이형접합 (TC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "GSTM1", name: "GSTM1", category: "DETOX", desc: "간·호흡기 2상 글루타치온 포합 해독 효소 결손 여부",
-        levels: {
-          NORMAL: { genotype: "+", label: "정상 (+/++)" },
-          HETERO: { genotype: "+-", label: "이형접합 (+-)" },
-          HOMO:   { genotype: "--", label: "동형결손 (--)" }
-        }
-      },
-      { 
-        id: "EGFR", name: "EGFR", category: "CANCER", desc: "표피 성장인자 수용체 / 비소세포폐암 및 상피세포 증식",
-        levels: {
-          NORMAL: { genotype: "C", label: "정상 (C/CC)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "PRB", name: "PRB (PGR)", category: "CANCER", desc: "프로게스테론 수용체 / 유방·자궁내막 호르몬 감수성",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "PTEN", name: "PTEN", category: "CANCER", desc: "PI3K/AKT 경로 억제 종양 억제 브레이크",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "CYP2E1", name: "CYP2E1", category: "DETOX", desc: "알코올·유기용매 1차 산화 대사 / 아세트알데히드 스트레스",
-        levels: {
-          NORMAL: { genotype: "c1/c1", label: "정상 (c1/c1)" },
-          HETERO: { genotype: "SL", label: "이형접합 (SL)" },
-          HOMO:   { genotype: "c2/c2", label: "동형접합 (c2/c2)" }
-        }
-      },
-      { 
-        id: "hMSH2", name: "hMSH2", category: "CANCER", desc: "DNA 불일치 복구 효소 / 린치 증후군 및 대장암",
-        levels: {
-          NORMAL: { genotype: "C", label: "정상 (C/CC)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "ADIPOQ", name: "ADIPOQ", category: "METABOLISM", desc: "아디포넥틴 분비 조절 / 인슐린 감수성 및 대사증후군",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GT", label: "이형접합 (GT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "MTFHR1", name: "MTFHR1 (MTHFR)", category: "CARDIO", desc: "엽산 대사 및 호모시스테인 재메틸화 / 혈관벽 손상 방어",
-        levels: {
-          NORMAL: { genotype: "C", label: "정상 (C/CC)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "ESR", name: "ESR (ESR1)", category: "CANCER", desc: "에스트로겐 수용체 / 유방·자궁내막·난소 호르몬 의존성 암",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "TG", label: "이형접합 (TG)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "TNF", name: "TNF (TNF-α)", category: "DETOX", desc: "종양괴사인자 / 전신 염증 신호 전달 촉발",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "HFE", name: "HFE", category: "DETOX", desc: "체내 철분 대사 및 혈색소증 조절 / 간 산화 스트레스",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GC", label: "이형접합 (GC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "BRCA2", name: "BRCA2", category: "CANCER", desc: "DNA 이중가닥 절단 상동재조합 수복 / 유방·난소·췌장암",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GC", label: "이형접합 (GC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "ABO", name: "ABO", category: "CARDIO", desc: "폰빌레브란트 인자(vWF) 및 제8인자 혈전 감수성",
-        levels: {
-          NORMAL: { genotype: "T", label: "정상 (T/TT)" },
-          HETERO: { genotype: "TC", label: "이형접합 (TC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "ATM", name: "ATM", category: "CANCER", desc: "DNA 손상 감지 키나아제 / 급성백혈병·림프종·유방암",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "BRCA1", name: "BRCA1", category: "CANCER", desc: "게놈 안정성 유지 및 손상 복구 / 유방·난소암",
-        levels: {
-          NORMAL: { genotype: "C", label: "정상 (C/CC)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "BRAF", name: "BRAF", category: "CANCER", desc: "MAPK 키나아제 신호 / 갑상선 유두암·대장암",
-        levels: {
-          NORMAL: { genotype: "T", label: "정상 (T/TT)" },
-          HETERO: { genotype: "TA", label: "이형접합 (TA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "PGR", name: "PGR", category: "CANCER", desc: "프로게스테론 수용체 단백질 / 부인과 조직 보호",
-        levels: {
-          NORMAL: { genotype: "C", label: "정상 (C/CC)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "P53", name: "P53", category: "CANCER", desc: "세포주기 조절 및 종양 억제 브레이크 인자 (검사지 P53 단독 항목)",
-        levels: {
-          NORMAL: { genotype: "CC", label: "정상 (CC/C)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "FOXE1", name: "FOXE1", category: "CANCER", desc: "갑상선 전사인자 2 / 갑상선암 감수성",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "NKX2-1", name: "NKX2-1", category: "CANCER", desc: "갑상선 및 폐 발달 전사인자 / 갑상선암",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GT", label: "이형접합 (GT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "FLT-3", name: "FLT-3", category: "CANCER", desc: "조혈모세포 분화 키나아제 / 급성 골수성 백혈병",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "APOE", name: "APOE (치매/알츠하이머)", category: "METABOLISM", desc: "베타아밀로이드 노폐물 청소·지질 운반 / 알츠하이머 치매·뇌혈관",
-        levels: {
-          NORMAL: { genotype: "E3E3", label: "정상 (E3E3/E2)" },
-          HETERO: { genotype: "E3E4", label: "이형접합 (E3E4)" },
-          HOMO:   { genotype: "E4E4", label: "동형접합 (E4E4)" }
-        }
-      },
-      { 
-        id: "ACE", name: "ACE", category: "CARDIO", desc: "안지오텐신 전환 효소 / 혈관 수축 및 체액 저류 (혈압)",
-        levels: {
-          NORMAL: { genotype: "II", label: "정상 (II/I)" },
-          HETERO: { genotype: "ID", label: "이형접합 (ID)" },
-          HOMO:   { genotype: "DD", label: "동형결손 (DD)" }
-        }
-      },
-      { 
-        id: "NOS3", name: "NOS3", category: "CARDIO", desc: "혈관내피 일산화질소(NO) 합성 효소 / 혈관 확장력",
-        levels: {
-          NORMAL: { genotype: "T", label: "정상 (T/TT)" },
-          HETERO: { genotype: "TG", label: "이형접합 (TG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "PHACTR1", name: "PHACTR1", category: "CARDIO", desc: "관상동맥 석회화 및 조기 심근경색 감수성",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "AP3D2-DOT2L", name: "AP3D2-DOT2L", category: "METABOLISM", desc: "소포 수송 및 세포 대사 항상성 조절",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "PLCL2", name: "PLCL2", category: "CARDIO", desc: "혈관 내피세포 면역·염증 신호 및 죽상경화반 형성 조절",
-        levels: {
-          NORMAL: { genotype: "AA", label: "정상 (AA/A)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "HDAC9", name: "HDAC9", category: "CARDIO", desc: "혈관 평활근 석회화 및 뇌경색(허혈성 뇌졸중) 감수성",
-        levels: {
-          NORMAL: { genotype: "GG", label: "정상 (GG/G)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "PITX2", name: "PITX2", category: "CARDIO", desc: "심방 전기 신호 형성 / 심방세동(부정맥) 및 심인성 뇌졸중",
-        levels: {
-          NORMAL: { genotype: "T", label: "정상 (T/TT)" },
-          HETERO: { genotype: "TC", label: "이형접합 (TC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "FABP2", name: "FABP2", category: "METABOLISM", desc: "소장 내 지방산 흡수율 / 식후 중성지방 급증 및 인슐린 저항성",
-        levels: {
-          NORMAL: { genotype: "GG", label: "정상 (GG/Ala)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA/Thr)" }
-        }
-      },
-      { 
-        id: "SLC30A8", name: "SLC30A8", category: "METABOLISM", desc: "췌장 베타세포 아연 수송체(ZnT8) / 인슐린 결정화·분비 조절",
-        levels: {
-          NORMAL: { genotype: "TT", label: "정상 (TT/T)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC/C)" }
-        }
-      },
-      { 
-        id: "KCNQ1", name: "KCNQ1", category: "METABOLISM", desc: "췌장 칼륨 통로 신호 / 제2형 당뇨병 발병 감수성",
-        levels: {
-          NORMAL: { genotype: "T", label: "정상 (T/TT)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC/C)" }
-        }
-      },
-      { 
-        id: "AGT", name: "AGT", category: "CARDIO", desc: "안지오텐시노겐 생성 / RAAS 혈압 조절 시작 물질",
-        levels: {
-          NORMAL: { genotype: "TT", label: "정상 (TT/T)" },
-          HETERO: { genotype: "TC", label: "이형접합 (TC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "UMOD", name: "UMOD", category: "CARDIO", desc: "신장 나트륨 배설 조절 및 본태성 고혈압 취약성",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      }
+      marker("IL-1B", "CT", "CANCER", "인터루킨-1β / 위점막 과염증 및 헬리코박터 위암 감수성"),
+      marker("IL-1RN", "LS", "DETOX", "IL-1 수용체 길항제 / 염증 종료 브레이크"),
+      marker("IL-17A", "GA", "DETOX", "면역 염증 사이토카인 / 자가면역 및 만성 염증"),
+      marker("CDH1", "GA", "CANCER", "E-Cadherin / 세포접착 유지, 미만성 위암·소엽성 유방암"),
+      marker("MLH1", "AG", "CANCER", "DNA 불일치 복제 오류 복구(MMR) / 대장암·부인과암 (A정상/GG변이)"),
+      marker("TP53", "GT", "CANCER", "유전체의 수호자 / 손상 DNA 복구 및 암세포 사멸 유도 (TP53)"),
+      marker("APC2", "TC", "CANCER", "Wnt/β-catenin 신호 억제 / 대장 상피세포 비정상 증식 차단"),
+      marker("ERBB2", "AG", "CANCER", "표피성장인자 수용체 / 유방·소화기암 진행 및 증식 촉진"),
+      marker("K-RAS", "GA", "CANCER", "세포 분열 조절 스위치 / 대장·췌장·폐암 악성 증식"),
+      marker("APC", "AG", "CANCER", "가족성 대장용종증 및 소화기 점막 종양 억제 유전자"),
+      marker("GSTP", "+-", "DETOX", "2상 해독 효소 (글루타치온 포합) / 폐·간·점막 독소 배출"),
+      marker("CYP1A1", "TC", "DETOX", "1상 산화 대사 (탄 음식·담배 연기 PAHs 활성화)"),
+      marker("GSTM1", "+-", "DETOX", "간·호흡기 2상 글루타치온 포합 해독 효소 결손 여부"),
+      marker("EGFR", "CA", "CANCER", "표피 성장인자 수용체 / 비소세포폐암 및 상피세포 증식"),
+      marker("PRB", "AG", "CANCER", "결과지 PRB 검사 항목"),
+      marker("PTEN", "GA", "CANCER", "PI3K/AKT 경로 억제 종양 억제 브레이크"),
+      marker("CYP2E1", "SL", "DETOX", "알코올·유기용매 1차 산화 대사 / 아세트알데히드 스트레스"),
+      marker("hMSH2", "CT", "CANCER", "DNA 불일치 복구 효소 / 린치 증후군 및 대장암"),
+      marker("ADIPOQ", "GC", "METABOLISM", "아디포넥틴 분비 조절 / 인슐린 감수성 및 대사증후군"),
+      marker("MTHFR1", "CT", "CARDIO", "엽산 대사 및 호모시스테인 재메틸화 / 혈관벽 손상 방어"),
+      marker("ESR", "GT", "CANCER", "에스트로겐 수용체 / 유방·자궁내막·난소 호르몬 의존성 암"),
+      marker("TNF", "GA", "DETOX", "종양괴사인자 / 전신 염증 신호 전달 촉발"),
+      marker("HFE", "GA", "DETOX", "체내 철분 대사 및 혈색소증 조절 / 간 산화 스트레스"),
+      marker("BRCA2", "GC", "CANCER", "DNA 이중가닥 절단 상동재조합 수복 / 유방·난소·췌장암"),
+      marker("ABO", "TC", "CARDIO", "폰빌레브란트 인자(vWF) 및 제8인자 혈전 감수성"),
+      marker("ATM", "GA", "CANCER", "DNA 손상 감지 키나아제 / 급성백혈병·림프종·유방암"),
+      marker("BRCA1", "CT", "CANCER", "게놈 안정성 유지 및 손상 복구 / 유방·난소암"),
+      marker("BRAF", "TA", "CANCER", "MAPK 키나아제 신호 / 갑상선 유두암·대장암"),
+      marker("PGR", "CA", "CANCER", "프로게스테론 수용체 단백질 / 부인과 조직 보호"),
+      marker("P53", "GT", "CANCER", "세포주기 조절 및 종양 억제 브레이크 인자 (검사지 P53 단독 항목)"),
+      marker("FOXE1", "GA", "CANCER", "갑상선 전사인자 2 / 갑상선암 감수성"),
+      marker("NKX2-1", "CT", "CANCER", "갑상선 및 폐 발달 전사인자 / 갑상선암"),
+      marker("FLT-3", "AG", "CANCER", "조혈모세포 분화 키나아제 / 급성 골수성 백혈병"),
+      marker("APOE", "", "METABOLISM", "아포지단백 E / 지질 대사 및 치매 검사 항목"),
+      marker("ACE", "ID", "CARDIO", "안지오텐신 전환 효소 / 혈관 수축 및 체액 저류 (혈압)"),
+      marker("NOS3", "TC", "CARDIO", "혈관내피 일산화질소(NO) 합성 효소 / 혈관 확장력"),
+      marker("PHACTR1", "AG", "CARDIO", "관상동맥 석회화 및 조기 심근경색 감수성"),
+      marker("AP3D2-DOT2L", "AC", "METABOLISM", "소포 수송 및 세포 대사 항상성 조절"),
+      marker("PLCL2", "AG", "CARDIO", "혈관 내피세포 면역·염증 신호 및 죽상경화반 형성 조절"),
+      marker("HDAC9", "GA", "CARDIO", "혈관 평활근 석회화 및 뇌경색(허혈성 뇌졸중) 감수성"),
+      marker("PITX2", "TC", "CARDIO", "심방 전기 신호 형성 / 심방세동(부정맥) 및 심인성 뇌졸중"),
+      marker("FABP2", "GA", "METABOLISM", "소장 내 지방산 흡수율 / 식후 중성지방 급증 및 인슐린 저항성"),
+      marker("SLC30A8", "CT", "METABOLISM", "췌장 베타세포 아연 수송체(ZnT8) / 인슐린 결정화·분비 조절"),
+      marker("KCNQ1", "CA", "METABOLISM", "췌장 칼륨 통로 신호 / 제2형 당뇨병 발병 감수성"),
+      marker("AGT", "TC", "CARDIO", "안지오텐시노겐 생성 / RAAS 혈압 조절 시작 물질"),
+      marker("UMOD", "AG", "CARDIO", "신장 나트륨 배설 조절 및 본태성 고혈압 취약성"),
     ];
 
-
     const MALE_GENE_DATABASE = [
-      { 
-        id: "IL1B", name: "IL1B", category: "CANCER", desc: "인터루킨-1β / 위점막 과염증 및 헬리코박터 위암 감수성",
-        levels: {
-          NORMAL: { genotype: "CC", label: "정상 (CC/C)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "1L-1RN", name: "1L-1RN (IL1RN)", category: "DETOX", desc: "IL-1 수용체 길항제 / 만성 염증 억제 브레이크",
-        levels: {
-          NORMAL: { genotype: "L", label: "정상 (L/LL)" },
-          HETERO: { genotype: "LS", label: "이형접합 (LS)" },
-          HOMO:   { genotype: "SS", label: "동형접합 (SS)" }
-        }
-      },
-      { 
-        id: "1L-17A", name: "1L-17A", category: "DETOX", desc: "전립선·호흡기 면역 염증 사이토카인",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "CDH1", name: "CDH1", category: "CANCER", desc: "E-Cadherin / 상피세포 결합 유지, 미만성 위암·소화기암 침습 억제",
-        levels: {
-          NORMAL: { genotype: "GG", label: "정상 (GG/G)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "MLH1", name: "MLH1", category: "CANCER", desc: "DNA 불일치 복구 효소 / 대장암(린치 증후군) (A정상/GG변이)",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "TP53", name: "TP53", category: "CANCER", desc: "유전체의 수호자 / 전신 암세포 사멸 유도 및 손상 복구 (TP53)",
-        levels: {
-          NORMAL: { genotype: "CC", label: "정상 (CC/C)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "APC2", name: "APC2", category: "CANCER", desc: "Wnt 신호 억제 / 남성 대장 상피세포 비정상 증식 차단",
-        levels: {
-          NORMAL: { genotype: "TT", label: "정상 (TT/T)" },
-          HETERO: { genotype: "TC", label: "이형접합 (TC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "ERBB2", name: "ERBB2 (HER2)", category: "CANCER", desc: "표피성장인자 수용체 / 위암·식도암 및 종양 악성 증식 촉진",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "K-RAS", name: "K-RAS", category: "CANCER", desc: "세포 분열 조절 스위치 / 췌장암·대장암·폐암 악성 증식",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "APC", name: "APC", category: "CANCER", desc: "선종성 대장용종증 및 소화기 점막 종양 억제 브레이크",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "GSTP", name: "GSTP (GSTP1)", category: "DETOX", desc: "2상 해독 효소 / 전립선 조직 산화 스트레스 방어 및 폐·간 독소 배출",
-        levels: {
-          NORMAL: { genotype: "+", label: "정상 (+/++)" },
-          HETERO: { genotype: "+-", label: "이형접합 (+-)" },
-          HOMO:   { genotype: "--", label: "동형결손 (--)" }
-        }
-      },
-      { 
-        id: "CYP1A1", name: "CYP1A1", category: "DETOX", desc: "1상 산화 대사 (흡연·직화구이 탄화수소 발암물질 활성화)",
-        levels: {
-          NORMAL: { genotype: "T", label: "정상 (T/TT)" },
-          HETERO: { genotype: "TC", label: "이형접합 (TC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "GSTM1", name: "GSTM1", category: "DETOX", desc: "간·호흡기 2상 글루타치온 포합 해독 효소 (담배 연기 무독화)",
-        levels: {
-          NORMAL: { genotype: "+", label: "정상 (+/++)" },
-          HETERO: { genotype: "+-", label: "이형접합 (+-)" },
-          HOMO:   { genotype: "--", label: "동형결손 (--)" }
-        }
-      },
-      { 
-        id: "EGFR", name: "EGFR", category: "CANCER", desc: "표피성장인자 수용체 / 비소세포폐암 및 상피세포 악성화",
-        levels: {
-          NORMAL: { genotype: "C", label: "정상 (C/CC)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "PTEN", name: "PTEN (전립선 종양 억제)", category: "CANCER", desc: "PI3K/AKT 경로 억제 / 남성 전립선암 및 뇌종양 억제 브레이크",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "CYP2E1", name: "CYP2E1", category: "DETOX", desc: "알코올·유기용매 1차 산화 대사 / 간세포 손상 및 아세트알데히드 스트레스",
-        levels: {
-          NORMAL: { genotype: "c1/c1", label: "정상 (c1/c1)" },
-          HETERO: { genotype: "SL", label: "이형접합 (SL)" },
-          HOMO:   { genotype: "c2/c2", label: "동형접합 (c2/c2)" }
-        }
-      },
-      { 
-        id: "hMSH2", name: "hMSH2", category: "CANCER", desc: "DNA 불일치 복제 오류 교정 / 대장암 및 소화기 점막 종양 억제",
-        levels: {
-          NORMAL: { genotype: "C", label: "정상 (C/CC)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "ADIPOQ", name: "ADIPOQ", category: "METABOLISM", desc: "아디포넥틴 분비 / 내장지방 축적 방어 및 인슐린 감수성",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GT", label: "이형접합 (GT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "MTFHR1", name: "MTFHR1 (MTHFR)", category: "CARDIO", desc: "호모시스테인 재메틸화 / 혈관 내피 손상 방어 및 조기 뇌경색 방어",
-        levels: {
-          NORMAL: { genotype: "C", label: "정상 (C/CC)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "TNF", name: "TNF (TNF-α)", category: "DETOX", desc: "종양괴사인자 / 만성 전신 염증 및 혈관 내피 자극",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "HFE", name: "HFE", category: "DETOX", desc: "철분 대사 조절 / 남성 간 조직 산화 스트레스 및 혈색소증",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GC", label: "이형접합 (GC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "BRCA2", name: "BRCA2 (전립선/췌장)", category: "CANCER", desc: "DNA 이중가닥 절단 수복 / 전립선암(고악성도)·췌장암 감수성",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GC", label: "이형접합 (GC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "ABO", name: "ABO", category: "CARDIO", desc: "혈액 점도 및 혈전 감수성 조절 / 심혈관 폐색 위험",
-        levels: {
-          NORMAL: { genotype: "T", label: "정상 (T/TT)" },
-          HETERO: { genotype: "TC", label: "이형접합 (TC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "ATM", name: "ATM", category: "CANCER", desc: "DNA 손상 감지 키나아제 / 급성백혈병·림프종·전립선암 수복 결함",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "BRAF", name: "BRAF", category: "CANCER", desc: "MAPK 키나아제 신호 / 대장암·갑상선암 세포 과다 증식",
-        levels: {
-          NORMAL: { genotype: "T", label: "정상 (T/TT)" },
-          HETERO: { genotype: "TA", label: "이형접합 (TA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "P53", name: "P53", category: "CANCER", desc: "종양 억제 브레이크 인자 (검사지 P53 단독 항목)",
-        levels: {
-          NORMAL: { genotype: "CC", label: "정상 (CC/C)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "FOXE1", name: "FOXE1", category: "CANCER", desc: "갑상선 전사인자 / 갑상선 결절 및 유두암 감수성",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "NKX2-1", name: "NKX2-1", category: "CANCER", desc: "폐 및 갑상선 발달 인자 / 호흡기·갑상선 종양 억제",
-        levels: {
-          NORMAL: { genotype: "G", label: "정상 (G/GG)" },
-          HETERO: { genotype: "GT", label: "이형접합 (GT)" },
-          HOMO:   { genotype: "TT", label: "동형접합 (TT)" }
-        }
-      },
-      { 
-        id: "FLT-3", name: "FLT-3", category: "CANCER", desc: "조혈모세포 분화 조절 / 급성 골수성 백혈병 감수성",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "P21", name: "P21", category: "CANCER", desc: "DNA 손상시 복구 / 비정삭적인 세포 증식 억제",
-        levels: {
-          NORMAL: { genotype: "S", label: "정상 (S/SS)" },
-          HETERO: { genotype: "SA", label: "이형접합 (SA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "APOE", name: "APOE (치매/뇌혈관)", category: "METABOLISM", desc: "베타아밀로이드 노폐물 청소·지질 운반 / 알츠하이머 치매·뇌동맥경화",
-        levels: {
-          NORMAL: { genotype: "E3E3", label: "정상 (E3E3/E2)" },
-          HETERO: { genotype: "E3E4", label: "이형접합 (E3E4)" },
-          HOMO:   { genotype: "E4E4", label: "동형접합 (E4E4)" }
-        }
-      },
-      { 
-        id: "ACE", name: "ACE", category: "CARDIO", desc: "안지오텐신 전환 효소 / 남성 고혈압 및 심근경색·좌심실 비대",
-        levels: {
-          NORMAL: { genotype: "II", label: "정상 (II/I)" },
-          HETERO: { genotype: "ID", label: "이형접합 (ID)" },
-          HOMO:   { genotype: "DD", label: "동형결손 (DD)" }
-        }
-      },
-      { 
-        id: "NOS3", name: "NOS3", category: "CARDIO", desc: "혈관 확장 일산화질소(NO) 생성 / 발기부전 및 관상동맥 확장력",
-        levels: {
-          NORMAL: { genotype: "T", label: "정상 (T/TT)" },
-          HETERO: { genotype: "TG", label: "이형접합 (TG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "PHACTR1", name: "PHACTR1", category: "CARDIO", desc: "관상동맥 석회화 및 조기 급성심근경색 감수성",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "AP3D2-DOT2L", name: "AP3D2-DOT2L", category: "METABOLISM", desc: "세포 소포 수송 및 남성 기초 대사 항상성",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "PLCL2", name: "PLCL2", category: "CARDIO", desc: "혈관 내벽 면역·염증 신호 및 죽상경화반(플라크) 형성 조절",
-        levels: {
-          NORMAL: { genotype: "AA", label: "정상 (AA/A)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      },
-      { 
-        id: "HDAC9", name: "HDAC9", category: "CARDIO", desc: "혈관 평활근 석회화 및 대혈관 죽상경화성 뇌경색 위험",
-        levels: {
-          NORMAL: { genotype: "GG", label: "정상 (GG/G)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA)" }
-        }
-      },
-      { 
-        id: "PITX2", name: "PITX2", category: "CARDIO", desc: "심방 전기 신호 형성 / 심방세동(부정맥) 및 심인성 뇌색전증",
-        levels: {
-          NORMAL: { genotype: "T", label: "정상 (T/TT)" },
-          HETERO: { genotype: "TC", label: "이형접합 (TC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "FABP2", name: "FABP2", category: "METABOLISM", desc: "소장 내 지방산 흡수율 / 식후 중성지방 급증 및 지방간·대사증후군",
-        levels: {
-          NORMAL: { genotype: "GG", label: "정상 (GG/Ala)" },
-          HETERO: { genotype: "GA", label: "이형접합 (GA)" },
-          HOMO:   { genotype: "AA", label: "동형접합 (AA/Thr)" }
-        }
-      },
-      { 
-        id: "SLC30A8", name: "SLC30A8", category: "METABOLISM", desc: "췌장 베타세포 아연 수송체(ZnT8) / 인슐린 저장 및 제2형 당뇨",
-        levels: {
-          NORMAL: { genotype: "TT", label: "정상 (TT/T)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC/C)" }
-        }
-      },
-      { 
-        id: "KCNQ1", name: "KCNQ1", category: "METABOLISM", desc: "췌장 칼륨 이온 통로 / 인슐린 분비 민감도",
-        levels: {
-          NORMAL: { genotype: "T", label: "정상 (T/TT)" },
-          HETERO: { genotype: "CT", label: "이형접합 (CT)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC/C)" }
-        }
-      },
-      { 
-        id: "AGT", name: "AGT", category: "CARDIO", desc: "안지오텐시노겐 생성 / RAAS 혈압 조절 시작 물질 (염분 민감성)",
-        levels: {
-          NORMAL: { genotype: "TT", label: "정상 (TT/T)" },
-          HETERO: { genotype: "TC", label: "이형접합 (TC)" },
-          HOMO:   { genotype: "CC", label: "동형접합 (CC)" }
-        }
-      },
-      { 
-        id: "UMOD", name: "UMOD", category: "CARDIO", desc: "신장 나트륨 재흡수 조절 및 본태성 고혈압·통풍(요산) 감수성",
-        levels: {
-          NORMAL: { genotype: "A", label: "정상 (A/AA)" },
-          HETERO: { genotype: "AG", label: "이형접합 (AG)" },
-          HOMO:   { genotype: "GG", label: "동형접합 (GG)" }
-        }
-      }
+      marker("IL-1B", "CT", "CANCER", "인터루킨-1β / 위점막 과염증 및 헬리코박터 위암 감수성"),
+      marker("IL-1RN", "LS", "DETOX", "IL-1 수용체 길항제 / 만성 염증 억제 브레이크"),
+      marker("IL-17A", "GA", "DETOX", "전립선·호흡기 면역 염증 사이토카인"),
+      marker("CDH1", "GA", "CANCER", "E-Cadherin / 상피세포 결합 유지, 미만성 위암·소화기암 침습 억제"),
+      marker("MLH1", "AG", "CANCER", "DNA 불일치 복구 효소 / 대장암(린치 증후군) (A정상/GG변이)"),
+      marker("TP53", "GT", "CANCER", "유전체의 수호자 / 전신 암세포 사멸 유도 및 손상 복구 (TP53)"),
+      marker("APC2", "TC", "CANCER", "Wnt 신호 억제 / 남성 대장 상피세포 비정상 증식 차단"),
+      marker("GSTP", "+-", "DETOX", "2상 해독 효소 / 전립선 조직 산화 스트레스 방어 및 폐·간 독소 배출"),
+      marker("APC", "AG", "CANCER", "선종성 대장용종증 및 소화기 점막 종양 억제 브레이크"),
+      marker("K-RAS", "GA", "CANCER", "세포 분열 조절 스위치 / 췌장암·대장암·폐암 악성 증식"),
+      marker("CYP1A1", "TC", "DETOX", "1상 산화 대사 (흡연·직화구이 탄화수소 발암물질 활성화)"),
+      marker("GSTM1", "+-", "DETOX", "간·호흡기 2상 글루타치온 포합 해독 효소 (담배 연기 무독화)"),
+      marker("EGFR", "CA", "CANCER", "표피성장인자 수용체 / 비소세포폐암 및 상피세포 악성화"),
+      marker("PRB", "AG", "CANCER", "결과지 PRB 검사 항목"),
+      marker("PTEN", "GA", "CANCER", "PI3K/AKT 경로 억제 / 남성 전립선암 및 뇌종양 억제 브레이크"),
+      marker("CYP2E1", "SL", "DETOX", "알코올·유기용매 1차 산화 대사 / 간세포 손상 및 아세트알데히드 스트레스"),
+      marker("hMSH2", "CT", "CANCER", "DNA 불일치 복제 오류 교정 / 대장암 및 소화기 점막 종양 억제"),
+      marker("ADIPOQ", "GC", "METABOLISM", "아디포넥틴 분비 / 내장지방 축적 방어 및 인슐린 감수성"),
+      marker("MTHFR1", "CT", "CARDIO", "호모시스테인 재메틸화 / 혈관 내피 손상 방어 및 조기 뇌경색 방어"),
+      marker("TNF", "GA", "DETOX", "종양괴사인자 / 만성 전신 염증 및 혈관 내피 자극"),
+      marker("HFE", "GA", "DETOX", "철분 대사 조절 / 남성 간 조직 산화 스트레스 및 혈색소증"),
+      marker("BRCA2", "GC", "CANCER", "DNA 이중가닥 절단 수복 / 전립선암(고악성도)·췌장암 감수성"),
+      marker("ABO", "TC", "CARDIO", "혈액 점도 및 혈전 감수성 조절 / 심혈관 폐색 위험"),
+      marker("ATM", "GA", "CANCER", "DNA 손상 감지 키나아제 / 급성백혈병·림프종·전립선암 수복 결함"),
+      marker("BRAF", "TA", "CANCER", "MAPK 키나아제 신호 / 대장암·갑상선암 세포 과다 증식"),
+      marker("FOXE1", "GA", "CANCER", "갑상선 전사인자 / 갑상선 결절 및 유두암 감수성"),
+      marker("NKX2-1", "CT", "CANCER", "폐 및 갑상선 발달 인자 / 호흡기·갑상선 종양 억제"),
+      marker("FLT-3", "AG", "CANCER", "조혈모세포 분화 조절 / 급성 골수성 백혈병 감수성"),
+      marker("P21", "SA", "CANCER", "전립선암 검사 항목"),
+      marker("DAB2IP", "AG", "CANCER", "전립선암 검사 항목"),
+      marker("CYP1B1", "GA", "CANCER", "전립선암 검사 항목"),
+      marker("EHBP1", "CT", "CANCER", "전립선암 검사 항목"),
+      marker("APOE", "", "METABOLISM", "아포지단백 E / 지질 대사 및 치매 검사 항목"),
+      marker("ACE", "ID", "CARDIO", "안지오텐신 전환 효소 / 남성 고혈압 및 심근경색·좌심실 비대"),
+      marker("NOS3", "TC", "CARDIO", "혈관 확장 일산화질소(NO) 생성 / 발기부전 및 관상동맥 확장력"),
+      marker("PHACTR1", "AG", "CARDIO", "관상동맥 석회화 및 조기 급성심근경색 감수성"),
+      marker("AP3D2-DOT2L", "AC", "METABOLISM", "세포 소포 수송 및 남성 기초 대사 항상성"),
+      marker("PLCL2", "AG", "CARDIO", "혈관 내벽 면역·염증 신호 및 죽상경화반(플라크) 형성 조절"),
+      marker("HDAC9", "GA", "CARDIO", "혈관 평활근 석회화 및 대혈관 죽상경화성 뇌경색 위험"),
+      marker("PITX2", "TC", "CARDIO", "심방 전기 신호 형성 / 심방세동(부정맥) 및 심인성 뇌색전증"),
+      marker("FABP2", "GA", "METABOLISM", "소장 내 지방산 흡수율 / 식후 중성지방 급증 및 지방간·대사증후군"),
+      marker("SLC30A8", "CT", "METABOLISM", "췌장 베타세포 아연 수송체(ZnT8) / 인슐린 저장 및 제2형 당뇨"),
+      marker("KCNQ1", "CA", "METABOLISM", "췌장 칼륨 이온 통로 / 인슐린 분비 민감도"),
+      marker("AGT", "TC", "CARDIO", "안지오텐시노겐 생성 / RAAS 혈압 조절 시작 물질 (염분 민감성)"),
+      marker("UMOD", "AG", "CARDIO", "신장 나트륨 재흡수 조절 및 본태성 고혈압·통풍(요산) 감수성"),
     ];
 
     let currentGenderMode = "FEMALE";
@@ -1356,7 +748,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       const insEl = document.getElementById("opt-include-insurance");
 
       const name = (nameEl && nameEl.value.trim()) || "고객";
-      const info = (infoEl && infoEl.value.trim()) || "여성";
+      const info = (infoEl && infoEl.value.trim()) || (currentGenderMode === "MALE" ? "남성" : "여성");
       const note = (noteEl && noteEl.value.trim()) || "";
       const mutationOnly = mutEl ? mutEl.checked : true;
       const incSupplements = supEl ? supEl.checked : true;
@@ -1380,7 +772,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         }
       });
 
-      let prompt = `다음은 [${name} 님 (${info})]의 유전자 검사 결과입니다.\n`;
+      let prompt = `다음은 [${name} 님 (${info})]의 ${currentGenderMode === "MALE" ? "남성" : "여성"} 유전자 검사 결과입니다.\n`;
       if (note) {
         prompt += `* 특이사항 및 상담 메모: ${note}\n`;
       }
@@ -1415,7 +807,8 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
 
     function applyPreset(presetKey) {
       const db = getActiveDB();
-      // 초기화
+      currentSelectedLevels = {};
+      lastAiResult = lastAiModel = "";
       db.forEach(gene => { currentSelectedLevels[gene.id] = "NORMAL"; });
 
       const nameEl = document.getElementById("user-name");
@@ -1427,7 +820,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         if (nameEl) nameEl.value = "고객 A";
         if (infoEl) infoEl.value = "30대 여성";
         if (noteEl) noteEl.value = "소화기 점막, 미만성 위암 및 전신 종양 억제 브레이크 취약 프로필";
-        currentSelectedLevels["IL1B"] = "HOMO";
+        currentSelectedLevels["IL-1B"] = "HOMO";
         currentSelectedLevels["CDH1"] = "HOMO";
         currentSelectedLevels["TP53"] = "HOMO";
         currentSelectedLevels["P53"] = "HOMO";
@@ -1444,7 +837,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         if (nameEl) nameEl.value = "고객 B";
         if (infoEl) infoEl.value = "30대 여성";
         if (noteEl) noteEl.value = "간·호흡기 2상 해독 결손 및 여성호르몬·산화 대사 집중 관리 프로필";
-        currentSelectedLevels["IL1B"] = "HETERO";
+        currentSelectedLevels["IL-1B"] = "HETERO";
         currentSelectedLevels["TP53"] = "HOMO";
         currentSelectedLevels["P53"] = "HOMO";
         currentSelectedLevels["ERBB2"] = "HETERO";
@@ -1452,7 +845,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         currentSelectedLevels["CYP1A1"] = "HOMO";
         currentSelectedLevels["GSTM1"] = "HOMO";
         currentSelectedLevels["CYP2E1"] = "HETERO";
-        currentSelectedLevels["MTFHR1"] = "HETERO";
+        currentSelectedLevels["MTHFR1"] = "HETERO";
         currentSelectedLevels["ESR"] = "HOMO";
         currentSelectedLevels["FABP2"] = "HETERO";
       } else if (presetKey === "female_cardio") {
@@ -1461,7 +854,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         if (noteEl) noteEl.value = "레닌-안지오텐신 혈관 수축, 호모시스테인 및 혈전·혈압 취약 프로필";
         currentSelectedLevels["ACE"] = "HOMO";
         currentSelectedLevels["AGT"] = "HETERO";
-        currentSelectedLevels["MTFHR1"] = "HOMO";
+        currentSelectedLevels["MTHFR1"] = "HOMO";
         currentSelectedLevels["PLCL2"] = "HOMO";
         currentSelectedLevels["HDAC9"] = "HETERO";
         currentSelectedLevels["NOS3"] = "HETERO";
@@ -1476,7 +869,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         currentSelectedLevels["SLC30A8"] = "HOMO";
         currentSelectedLevels["KCNQ1"] = "HETERO";
         currentSelectedLevels["ADIPOQ"] = "HETERO";
-        currentSelectedLevels["MTFHR1"] = "HETERO";
+        currentSelectedLevels["MTHFR1"] = "HETERO";
       }
       // 남성 프리셋들
       else if (presetKey === "male_prostate") {
@@ -1487,7 +880,6 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         currentSelectedLevels["BRCA2"] = "HETERO"; // 전립선/췌장
         currentSelectedLevels["CDH1"] = "HETERO";
         currentSelectedLevels["TP53"] = "HOMO";
-        currentSelectedLevels["P53"] = "HOMO";
         currentSelectedLevels["GSTP"] = "HETERO";
         currentSelectedLevels["GSTM1"] = "HOMO";
         currentSelectedLevels["hMSH2"] = "HETERO";
@@ -1498,7 +890,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         currentSelectedLevels["PHACTR1"] = "HOMO"; // 관상동맥
         currentSelectedLevels["NOS3"] = "HOMO";    // 혈관확장 NO
         currentSelectedLevels["ACE"] = "HOMO";     // DD 결손
-        currentSelectedLevels["MTFHR1"] = "HOMO";  // 호모시스테인
+        currentSelectedLevels["MTHFR1"] = "HOMO";  // 호모시스테인
         currentSelectedLevels["PLCL2"] = "HETERO";
         currentSelectedLevels["PITX2"] = "HETERO";
       } else if (presetKey === "male_detox") {
@@ -1510,7 +902,6 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         currentSelectedLevels["GSTM1"] = "HOMO";    // --
         currentSelectedLevels["GSTP"] = "HETERO";   // +-
         currentSelectedLevels["TP53"] = "HOMO";
-        currentSelectedLevels["P53"] = "HOMO";
         currentSelectedLevels["HFE"] = "HETERO";
       } else if (presetKey === "male_metabolism") {
         if (nameEl) nameEl.value = "고객 M4";
@@ -1522,6 +913,8 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         currentSelectedLevels["APOE"] = "HETERO";
         currentSelectedLevels["KCNQ1"] = "HETERO";
       }
+
+      if (presetKey && noteEl) noteEl.dataset.example = noteEl.value;
 
       // 버튼 토글 스타일
       document.querySelectorAll(".preset-btn").forEach(b => {
@@ -1564,9 +957,14 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
     }
 
     function setGenderMode(mode) {
-      if (currentGenderMode === mode) return;
+      currentSearchTerm = "";
+      document.getElementById("gene-search-input").value = "";
+      document.getElementById("batch-input").value = "";
       currentGenderMode = mode;
       GENE_DATABASE = getActiveDB();
+      const all = document.querySelector('.filter-btn[data-category="ALL"]');
+      all.textContent = `시트 순서 전체 (${GENE_DATABASE.length})`;
+      all.click();
       const isFemale = mode === "FEMALE";
       const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
       const bf = document.getElementById("btn-mode-female");
@@ -1580,10 +978,14 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       set("section-title", `검사항목별 변이상태 체크 (${isFemale ? "여성" : "남성"} 검사 ${GENE_DATABASE.length}항목)`);
       set("opt-insurance-label", "관심 보장과 보험 공시 확인 방법");
       set("batch-modal-title", `유전자 결과 텍스트 일괄 붙여넣기 (${isFemale ? "여성" : "남성"} 검사)`);
-      const ui = document.getElementById("user-info");
-      if (ui) { if (isFemale && ui.value.includes("남성")) ui.value = "30대 여성"; if (!isFemale && ui.value.includes("여성")) ui.value = "40대 남성"; }
+      const note = document.getElementById("user-note");
+      if (note.value === note.dataset.example) note.value = "";
+      delete note.dataset.example;
       renderPresetButtons();
-      applyPreset(isFemale ? "female_cancer" : "male_prostate");
+      const info = document.getElementById("user-info");
+      const sex = isFemale ? "여성" : "남성";
+      info.value = info.value.replace(/남성|여성|남자|여자/g, sex) || sex;
+      applyPreset(null);
     }
 
     function parseBatchInput(text) {
@@ -1601,37 +1003,21 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         let rawGene = match[1].toUpperCase().replace(/-/g, "");
         let rawVal = match[2].toUpperCase();
 
-        if (rawGene === "IL1B" || rawGene === "1L1B") rawGene = "IL1B";
-        if (rawGene === "GSTP1") rawGene = "GSTP";
-        if (rawGene === "MTHFR" || rawGene === "MTHFR1") rawGene = "MTFHR1";
-        if (rawGene === "HER2") rawGene = "ERBB2";
-
-        let targetGene = null;
-        if (rawGene === "P53") {
-          targetGene = GENE_DATABASE.find(g => g.id === "P53");
-        } else if (rawGene === "TP53") {
-          targetGene = GENE_DATABASE.find(g => g.id === "TP53");
-        } else {
-          targetGene = GENE_DATABASE.find(g => {
-            const gId = g.id.replace(/-/g, "").toUpperCase();
-            return gId === rawGene || g.name.replace(/[^A-Za-z0-9]/g, "").toUpperCase().includes(rawGene);
-          });
-        }
-
-        if (targetGene) {
-          if (rawVal === targetGene.levels.HOMO.genotype.toUpperCase() || rawVal.includes("--") || rawVal === "HOMO") {
-            currentSelectedLevels[targetGene.id] = "HOMO";
-            count++;
-          } else if (rawVal === targetGene.levels.HETERO.genotype.toUpperCase() || rawVal.includes("+-") || rawVal === "HETERO" || rawVal === "ID" || rawVal === "AG" || rawVal === "GA" || rawVal === "TC" || rawVal === "CT" || rawVal === "SL") {
-            currentSelectedLevels[targetGene.id] = "HETERO";
-            count++;
-          } else if (rawVal === targetGene.levels.NORMAL.genotype.toUpperCase() || rawVal === "+" || rawVal === "WILD" || rawVal === "NORMAL" || rawVal === "II") {
-            currentSelectedLevels[targetGene.id] = "NORMAL";
-            count++;
-          } else if (rawVal.length === 2 && rawVal[0] !== rawVal[1] && rawVal !== "II") {
-            currentSelectedLevels[targetGene.id] = "HETERO";
-            count++;
-          }
+        rawGene = rawGene.replace(/^1L/, "IL");
+        const aliases = { GSTP1: "GSTP", MTHFR: "MTHFR1", MTFHR1: "MTHFR1", HER2: "ERBB2", ESR1: "ESR" };
+        const id = aliases[rawGene] || rawGene;
+        const target = GENE_DATABASE.find(g => g.id.replace(/-/g, "").toUpperCase() === id);
+        if (!target) return;
+        const value = rawVal.replaceAll("/", "");
+        const level = Object.keys(target.levels).find(key => {
+          const codes = target.levels[key].genotype.split("/");
+          return key === value || codes.includes(value)
+            || (key === "NORMAL" && (value === "WILD" || value + value === codes[0]))
+            || (key === "HETERO" && value.length === 2 && codes.includes(value[1] + value[0]));
+        });
+        if (level) {
+          currentSelectedLevels[target.id] = level;
+          count++;
         }
       });
 
@@ -1642,7 +1028,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
 
     function runSimulationModal() {
       const name = document.getElementById("user-name").value.trim() || "고객";
-      const info = document.getElementById("user-info").value.trim() || "여성";
+      const info = document.getElementById("user-info").value.trim() || (currentGenderMode === "MALE" ? "남성" : "여성");
       const container = document.getElementById("sim-content");
 
       const activeMutations = [];
@@ -1751,7 +1137,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
 
     function getGeneRecommendation(geneId) {
       const map = {
-        IL1B: "헬리코박터균 제균, 자극적·탄 음식 제한, 매스틱검",
+        "IL-1B": "헬리코박터균 제균, 자극적·탄 음식 제한, 매스틱검",
         CDH1: "1년 주기 정밀 위내시경, 설포라판, 세포접착 보호",
         TP53: "직화·탄 음식 철저 배제, 금연, 셀레늄·CoQ10 항산화",
         P53: "암세포 사멸 브레이크 보호, 항산화 식단, 정기 암검진",
@@ -1760,7 +1146,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         CYP1A1: "삶기·찌기 조리 전환, 간접흡연 차단, 항산화제",
         GSTM1: "가공식품·알코올 차단, NAC/밀크씨슬 간 해독 지원",
         CYP2E1: "과음·폭음 금지, 주방 환기팬 상시 가동",
-        MTFHR1: "활성형 엽산(5-MTHF) 섭취, 정기 호모시스테인 검사",
+        MTHFR1: "활성형 엽산(5-MTHF) 섭취, 정기 호모시스테인 검사",
         ACE: "저염식(DASH 식단), 나트륨 배출 칼륨 섭취, 유산소 운동",
         PLCL2: "트랜스지방 차단, rTG 오메가-3, LDL-C/hs-CRP 관리",
         HDAC9: "정기 경동맥 초음파, 혈관 석회화 억제 식단",
@@ -1779,6 +1165,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       const name = (document.getElementById("user-name").value.trim()) || "고객";
       const info = (document.getElementById("user-info").value.trim()) || "";
 
+      const requestedPanel = currentSelectedLevels;
       const btn = document.getElementById("btn-run-ai");
       const label = document.getElementById("ai-btn-label");
       const simModal = document.getElementById("simulation-modal");
@@ -1816,6 +1203,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         }
 
         const data = await res.json();
+        if (requestedPanel !== currentSelectedLevels) return;
         const markdown = data.text || data.result || "";
         lastAiResult = markdown;
         lastAiModel = data.model || "";
@@ -1866,7 +1254,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         client_alias: (document.getElementById("user-name").value.trim()) || "고객",
         client_info: document.getElementById("user-info").value.trim(),
         client_note: document.getElementById("user-note").value.trim(),
-        gene_states: { ...currentSelectedLevels },
+        gene_states: { ...currentSelectedLevels, _mode: currentGenderMode },
         mutation_count: countMutations(),
         ai_report: lastAiResult || "",
         ai_model: lastAiModel || ""
@@ -1933,8 +1321,14 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
     }
 
     function openRecord(rec) {
-      // 저장된 상태를 화면에 복원
-      GENE_DATABASE.forEach(g => { currentSelectedLevels[g.id] = (rec.gene_states && rec.gene_states[g.id]) || "NORMAL"; });
+      const states = rec.gene_states || {};
+      const male = states._mode ? states._mode === "MALE"
+        : /남성|남자/.test(rec.client_info || "") || (!/여성|여자/.test(rec.client_info || "") && "P21" in states);
+      setGenderMode(male ? "MALE" : "FEMALE");
+      for (const g of GENE_DATABASE) {
+        const level = states[g.id] || states[legacyIds[g.id]];
+        if (Object.hasOwn(g.levels, level)) currentSelectedLevels[g.id] = level;
+      }
       document.getElementById("user-name").value = rec.client_alias || "";
       document.getElementById("user-info").value = rec.client_info || "";
       document.getElementById("user-note").value = rec.client_note || "";
@@ -2185,8 +1579,8 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       // 남성/여성 모드 토글
       const btnModeFemale = document.getElementById("btn-mode-female");
       const btnModeMale = document.getElementById("btn-mode-male");
-      if (btnModeFemale) btnModeFemale.addEventListener("click", () => setGenderMode("FEMALE"));
-      if (btnModeMale) btnModeMale.addEventListener("click", () => setGenderMode("MALE"));
+      if (btnModeFemale) btnModeFemale.addEventListener("click", () => currentGenderMode !== "FEMALE" && setGenderMode("FEMALE"));
+      if (btnModeMale) btnModeMale.addEventListener("click", () => currentGenderMode !== "MALE" && setGenderMode("MALE"));
 
       // 인풋 변경 감지
       ["user-name", "user-info", "user-note"].forEach(id => {
@@ -2409,9 +1803,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       // 2. UI 이벤트 리스너 연결
       setupEvents();
 
-      // 3. 성별 프리셋 버튼 렌더링 + 기본(여성 소화기·부인과 종양형) 적용
-      renderPresetButtons();
-      applyPreset("female_cancer");
+      setGenderMode("FEMALE");
 
       // 4. 로그인 상태 초기화 (Supabase 설정 시 로그인 화면 표시)
       initAuth();
