@@ -186,7 +186,7 @@ test("insurance matching rejects customer data, unknown fields and unrequested c
 test("matching route requires authentication and never caches results", async t => {
   const app = express();
   app.use(express.json());
-  app.use(createInsuranceRouter(createCatalog({}), async h => ({ ok: h === "Bearer test" }),
+  app.use(createInsuranceRouter(createCatalog({}), async req => ({ ok: req.headers.authorization === "Bearer test" }),
     async () => JSON.stringify({ picks: validPicks })));
   const server = await new Promise(resolve => {
     const listener = app.listen(0, "127.0.0.1", () => resolve(listener));

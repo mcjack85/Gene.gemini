@@ -92,7 +92,7 @@ export function createInsuranceRouter(catalog, verify, choose) {
   }
   router.use(async (req, res, next) => {
     res.set("Cache-Control", "no-store");
-    if (!(await verify(req.headers.authorization)).ok) return res.status(401).json({ error: "로그인 후 다시 조회해 주세요." });
+    if (!(await verify(req)).ok) return res.status(401).json({ error: "로그인 후 다시 조회해 주세요." });
     next();
   });
   const stoppedIndex = new WeakMap();

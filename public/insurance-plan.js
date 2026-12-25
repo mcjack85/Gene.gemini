@@ -112,9 +112,8 @@ function fillInsuranceLines(select, plans, selected = "") {
   }
 
   window.loadInsurancePlans = async () => {
-    const token = await getAccessToken();
-    const res = await fetch(API_BASE + "/api/insurance/plans", {
-      headers: token ? { Authorization: "Bearer " + token } : {}, cache: "no-store"
+    const res = await memberFetch("/api/insurance/plans", {
+      cache: "no-store"
     });
     if (!res.ok) throw new Error(res.status === 401 ? "로그인 후 다시 조회해 주세요." : "특약 자료를 불러올 수 없습니다.");
     const { plans } = await res.json();

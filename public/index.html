@@ -17,11 +17,11 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- AI 응답(마크다운)을 표에 렌더링하기 위한 파서 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
-  <!-- 로그인 + 상담사별 DB (Supabase). config.js 비우면 자동 폴백 -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <!-- 보험 상품 엑셀/CSV 업로드 파싱 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="config.js"></script>
+  <link rel="stylesheet" href="members.css">
+  <script src="members.js"></script>
   <script src="insurance-coverages.js"></script>
   <link rel="stylesheet" href="insurance.css">
   <style>
@@ -48,7 +48,7 @@
     .ai-report hr { margin:1.2em 0; border:0; border-top:1px solid #e2e8f0; }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased">
+<body hidden class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased">
 
   <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
@@ -83,7 +83,7 @@
           <span class="sm:hidden">상품</span>
         </button>
         <!-- 상담기록 (로그인 시 노출) -->
-        <button id="btn-open-records" class="hidden text-xs sm:text-sm px-3 py-1.5 bg-indigo-50 text-indigo-900 font-semibold rounded-lg hover:bg-indigo-100 transition border border-indigo-300 items-center gap-1.5 shadow-sm">
+        <button aria-label="내 상담기록" id="btn-open-records" class="hidden text-xs sm:text-sm px-3 py-1.5 bg-indigo-50 text-indigo-900 font-semibold rounded-lg hover:bg-indigo-100 transition border border-indigo-300 items-center gap-1.5 shadow-sm">
           <svg class="w-4 h-4 text-indigo-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"></path>
           </svg>
@@ -104,7 +104,8 @@
         </button>
 
         <!-- 로그인 상태 (로그인 시 노출) -->
-        <div id="auth-status" class="hidden items-center gap-2 pl-2 ml-1 border-l border-slate-200">
+        <div id="auth-status" class="flex items-center gap-2">
+          <button id="btn-members" type="button" hidden>회원 관리</button>
           <span id="auth-email" class="hidden sm:inline text-xs text-slate-500 max-w-[140px] truncate"></span>
           <button id="btn-logout" class="text-xs px-2.5 py-1.5 bg-slate-800 text-white font-semibold rounded-lg hover:bg-slate-900 transition">로그아웃</button>
         </div>
@@ -350,35 +351,17 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
     </div>
   </div>
 
-  <!-- 로그인 오버레이 (Supabase 설정 시에만 표시) -->
-  <div id="login-overlay" class="hidden fixed inset-0 z-[60] bg-slate-100 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm rounded-2xl p-7 shadow-xl border border-slate-200">
-      <div class="flex items-center gap-3 mb-5">
-        <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2 15c6.667-6 13.333 0 20-6M2 9c6.667 6 13.333 0 20 6"></path></svg>
-        </div>
-        <div>
-          <h2 class="text-base font-bold text-slate-900">상담사 로그인</h2>
-          <p class="text-xs text-slate-500">유전자 분석 플랫폼</p>
-        </div>
-      </div>
-
-      <div class="space-y-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">이메일</label>
-          <input type="email" id="login-email" autocomplete="username" class="w-full text-sm px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="name@example.com">
-        </div>
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">비밀번호</label>
-          <input type="password" id="login-password" autocomplete="current-password" class="w-full text-sm px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none" placeholder="6자 이상">
-        </div>
-        <p id="login-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
-        <button id="btn-login" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition text-sm">로그인</button>
-        <button id="btn-signup" class="w-full py-2.5 bg-white hover:bg-slate-50 text-indigo-700 font-semibold rounded-lg border border-indigo-300 transition text-sm">회원가입</button>
-      </div>
-      <p class="text-[11px] text-slate-400 mt-4 leading-relaxed text-center">로그인 시 유전·건강정보(민감정보)를 안전하게 저장·관리하는 데 동의하는 것으로 간주됩니다.</p>
+  <dialog id="members-panel" aria-labelledby="members-title">
+    <div class="members-heading">
+      <h2 id="members-title">회원 관리</h2>
+      <button type="button" id="close-members">닫기</button>
     </div>
-  </div>
+    <p>이메일 인증을 마친 회원만 표시됩니다. 이용 정지 시 기존 로그인도 해제됩니다.</p>
+    <div id="members-status" role="status"></div>
+    <ul id="members-list"></ul>
+    <button id="reload-members" type="button">새로고침</button>
+    <button id="legacy-backup" type="button" hidden>이 브라우저의 이전 상품 자료 백업</button>
+  </dialog>
 
   <!-- 상담기록 모달 -->
   <div id="records-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -467,64 +450,8 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
     let lastAiResult = "";   // 마지막 AI 응답(저장/재복사용)
     let lastAiModel = "";
 
-    // ── Supabase (로그인 + 상담사별 DB) ──────────────────────────
-    const SUPA_ENABLED = Boolean(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY && window.supabase);
-    const sb = SUPA_ENABLED
-      ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY)
-      : null;
+    // 세션과 승인 여부를 서버에서 확인한 후 앱을 시작합니다.
     let currentUser = null;
-
-    async function getAccessToken() {
-      if (!sb) return null;
-      const { data } = await sb.auth.getSession();
-      return data?.session?.access_token || null;
-    }
-
-    function showLoginError(msg) {
-      const el = document.getElementById("login-error");
-      if (!el) return;
-      el.textContent = msg;
-      el.classList.toggle("hidden", !msg);
-    }
-
-    // 로그인 상태에 따른 UI 토글
-    function applyAuthUI() {
-      const loginOverlay = document.getElementById("login-overlay");
-      const authStatus = document.getElementById("auth-status");
-      const recordsBtn = document.getElementById("btn-open-records");
-      const saveBtn = document.getElementById("btn-save-consultation");
-
-      if (!SUPA_ENABLED) {
-        // Supabase 미설정 → 1단계 모드 (로그인 없이 사용)
-        loginOverlay && loginOverlay.classList.add("hidden");
-        return;
-      }
-
-      if (currentUser) {
-        loginOverlay && loginOverlay.classList.add("hidden");
-        if (authStatus) { authStatus.classList.remove("hidden"); authStatus.classList.add("flex"); }
-        const emailEl = document.getElementById("auth-email");
-        if (emailEl) emailEl.textContent = currentUser.email || "";
-        if (recordsBtn) { recordsBtn.classList.remove("hidden"); recordsBtn.classList.add("flex"); }
-        if (saveBtn) saveBtn.classList.remove("hidden");
-      } else {
-        loginOverlay && loginOverlay.classList.remove("hidden");
-        if (authStatus) { authStatus.classList.add("hidden"); authStatus.classList.remove("flex"); }
-        if (recordsBtn) recordsBtn.classList.add("hidden");
-        if (saveBtn) saveBtn.classList.add("hidden");
-      }
-    }
-
-    async function initAuth() {
-      if (!SUPA_ENABLED) return;
-      const { data } = await sb.auth.getSession();
-      currentUser = data?.session?.user || null;
-      applyAuthUI();
-      sb.auth.onAuthStateChange((_event, session) => {
-        currentUser = session?.user || null;
-        applyAuthUI();
-      });
-    }
 
     // 결과지 돌연변이 표의 첫 등장 순서. 메틸화 검사는 별도 판정 방식이다.
     // rs No..pdf의 유전자별 참고 목록. 키는 검사 카드 ID이며 P53과 TP53은 별도 항목이다.
@@ -1276,11 +1203,8 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         </div>`;
 
       try {
-        const headers = { "Content-Type": "application/json" };
-        const token = await getAccessToken();
-        if (token) headers["Authorization"] = `Bearer ${token}`;
-        const res = await fetch(API_BASE + "/api/analyze", {
-          method: "POST", headers, body: JSON.stringify({ prompt })
+        const res = await memberFetch("/api/analyze", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt })
         });
         const data = await res.json().catch(() => ({}));
         if (requestedPanel !== currentSelectedLevels) return;
@@ -1315,13 +1239,12 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
     }
 
     async function saveConsultation() {
-      if (!sb || !currentUser) { alert("로그인이 필요합니다."); return; }
+      if (!currentUser) { alert("로그인이 필요합니다."); return; }
       const btn = document.getElementById("btn-save-consultation");
       const prevHtml = btn.innerHTML;
       btn.disabled = true; btn.textContent = "저장 중...";
 
       const row = {
-        consultant_id: currentUser.id,
         client_alias: (document.getElementById("user-name").value.trim()) || "고객",
         client_info: document.getElementById("user-info").value.trim(),
         client_note: document.getElementById("user-note").value.trim(),
@@ -1331,7 +1254,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         ai_model: lastAiModel || ""
       };
 
-      const { error } = await sb.from("consultations").insert(row);
+      const { error } = await recordRequest("/api/records", "POST", row);
       btn.disabled = false; btn.innerHTML = prevHtml;
 
       if (error) { alert("저장 실패: " + error.message); return; }
@@ -1342,12 +1265,8 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
     async function loadRecords() {
       const list = document.getElementById("records-list");
       list.innerHTML = `<div class="p-8 text-center text-slate-400 text-sm">불러오는 중...</div>`;
-      const { data, error } = await sb
-        .from("consultations")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (error) { list.innerHTML = `<div class="p-6 text-center text-rose-600 text-sm">불러오기 실패: ${error.message}</div>`; return; }
+      const { data, error } = await recordRequest("/api/records");
+      if (error) { list.textContent = error.message; return; }
       if (!data || data.length === 0) {
         list.innerHTML = `<div class="p-8 text-center text-slate-400 text-sm">저장된 상담기록이 없습니다.</div>`;
         return;
@@ -1387,7 +1306,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         el.addEventListener("click", async (e) => {
           e.stopPropagation();
           if (!confirm("이 상담기록을 삭제할까요?")) return;
-          const { error } = await sb.from("consultations").delete().eq("id", el.dataset.del);
+          const { error } = await recordRequest("/api/records/" + el.dataset.del, "DELETE");
           if (error) { alert("삭제 실패: " + error.message); return; }
           loadRecords();
         });
@@ -1447,8 +1366,8 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       return [...keys];
     }
 
-    // ── 상품 저장소 (localStorage; 로그인 시 Supabase 확장 예정) ──
-    const PRODUCTS_KEY = "insurance_products_v1";
+    // ── 회원별 브라우저 상품 저장소 ──
+    let PRODUCTS_KEY;
     function loadProducts() {
       try {
         const rows = JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]");
@@ -1719,36 +1638,9 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       if (runAiBtn) runAiBtn.addEventListener("click", runAiAnalysis);
 
       // ── 인증 + 상담기록 이벤트 (Supabase) ──
-      const btnLogin = document.getElementById("btn-login");
-      const btnSignup = document.getElementById("btn-signup");
-      const btnLogout = document.getElementById("btn-logout");
       const btnOpenRecords = document.getElementById("btn-open-records");
       const btnCloseRecords = document.getElementById("btn-close-records");
       const btnSave = document.getElementById("btn-save-consultation");
-
-      async function doLogin() {
-        showLoginError("");
-        const email = document.getElementById("login-email").value.trim();
-        const password = document.getElementById("login-password").value;
-        if (!email || !password) { showLoginError("이메일과 비밀번호를 입력하세요."); return; }
-        const { error } = await sb.auth.signInWithPassword({ email, password });
-        if (error) showLoginError("로그인 실패: " + error.message);
-      }
-      async function doSignup() {
-        showLoginError("");
-        const email = document.getElementById("login-email").value.trim();
-        const password = document.getElementById("login-password").value;
-        if (!email || password.length < 6) { showLoginError("이메일과 6자 이상 비밀번호가 필요합니다."); return; }
-        const { error } = await sb.auth.signUp({ email, password });
-        if (error) { showLoginError("회원가입 실패: " + error.message); return; }
-        showLoginError("가입 완료! 이메일 인증이 필요할 수 있습니다. 로그인해 주세요.");
-      }
-
-      if (btnLogin) btnLogin.addEventListener("click", doLogin);
-      if (btnSignup) btnSignup.addEventListener("click", doSignup);
-      const loginPw = document.getElementById("login-password");
-      if (loginPw) loginPw.addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
-      if (btnLogout) btnLogout.addEventListener("click", () => sb && sb.auth.signOut());
 
       if (btnOpenRecords) btnOpenRecords.addEventListener("click", () => {
         document.getElementById("records-modal").classList.remove("hidden");
@@ -1848,7 +1740,10 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       }
     }
 
-    function initApp() {
+    async function initApp() {
+      currentUser = await enterWorkspace();
+      if (!currentUser) return;
+      PRODUCTS_KEY = "insurance_products_v1:" + currentUser.user_id;
       // 1. 모든 유전자 기본 NORMAL로 초기화
       GENE_DATABASE.forEach(gene => {
         currentSelectedLevels[gene.id] = "NORMAL";
@@ -1860,8 +1755,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
 
       setGenderMode("FEMALE");
 
-      // 4. 로그인 상태 초기화 (Supabase 설정 시 로그인 화면 표시)
-      initAuth();
+      document.body.hidden = false;
     }
 
     // iframe 및 브라우저 환경에서 DOMContentLoaded 누락 방지 안전 실행

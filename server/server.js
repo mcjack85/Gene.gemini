@@ -1,6 +1,6 @@
 // 유전자 분석 플랫폼 백엔드 및 PWA 정적 호스팅
 import express from "express";
-import cors from "cors";
+import { mountMembers } from "./members.js";
 import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,36 +33,10 @@ const SYSTEM_INSTRUCTION = `당신은 유전자 검사 결과를 일반인이 �
    "※ 본 리포트는 의학적 진단이 아닌 건강관리 참고용이며, 정확한 진단·치료는 의료기관 상담이 필요합니다."
 9. 섹션 제목은 ## 또는 ### 로, 핵심어는 굵게 강조해 가독성을 높입니다.`;
 
-// Supabase (선택): 설정하면 로그인한 사용자만 /api/analyze 사용 가능
-const SUPABASE_URL = process.env.SUPABASE_URL || "";
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "";
-const AUTH_ENABLED = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
-
-// Supabase JWT 검증 → 유효하면 user 반환, 아니면 null
-async function verifySupabaseToken(authHeader) {
-  if (!AUTH_ENABLED) return { ok: true, user: null }; // 1단계 모드: 검증 생략
-  const token = (authHeader || "").replace(/^Bearer\s+/i, "").trim();
-  if (!token) return { ok: false };
-  try {
-    const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` }
-    });
-    if (!r.ok) return { ok: false };
-    const user = await r.json();
-    return user?.id ? { ok: true, user } : { ok: false };
-  } catch {
-    return { ok: false };
-  }
-}
-
-// 프론트/백엔드를 다른 도메인에 배포할 때만 CORS 필요.
-// 같은 서버에서 호스팅하면 ALLOWED_ORIGIN 미설정이어도 동작합니다.
-app.use(cors({ origin: process.env.ALLOWED_ORIGIN || true }));
-app.use(express.json({ limit: "1mb" }));
-
-// 정적 프론트엔드 호스팅 (../public)
-app.use(express.static(path.join(__dirname, "..", "public")));
-mountInsurance(app, verifySupabaseToken, ai.keyConfigured ? chooseInsurance : null);
+// 회원 승인과 세션 확인을 통과해야 화면과 모든 업무 API를 사용할 수 있습니다.
+const directory = path.join(__dirname, "..", "public");
+mountMembers(app, { directory });
+mountInsurance(app, req => ({ ok: req.member?.status === "approved" }), ai.keyConfigured ? chooseInsurance : null);
 
 // 상품 매칭은 별도 지시문과 구조화된 입력만 사용합니다. 실패 시 조건 비교로 전환합니다.
 async function chooseInsurance(instruction, prompt) {
@@ -78,7 +52,7 @@ async function chooseInsurance(instruction, prompt) {
 app.get("/api/health", (req, res) => {
   res.set("Cache-Control", "no-store").json({
     ok: true, provider: ai.provider, model: ai.model, insuranceModel: ai.insuranceModel,
-    keyConfigured: ai.keyConfigured, authEnabled: AUTH_ENABLED
+    keyConfigured: ai.keyConfigured, authEnabled: true
   });
 });
 
@@ -91,12 +65,6 @@ app.post("/api/analyze", async (req, res) => {
       return res.status(500).json({
         error: `서버에 ${envName}가 설정되지 않았습니다. server/.env 파일을 확인하세요.`
       });
-    }
-
-    // 로그인 검증 (Supabase 설정 시) — Gemini 키 남용 방지
-    const auth = await verifySupabaseToken(req.headers.authorization);
-    if (!auth.ok) {
-      return res.status(401).json({ error: "로그인이 필요합니다. 다시 로그인해 주세요." });
     }
 
     const { prompt } = req.body || {};
@@ -168,12 +136,17 @@ app.post("/api/analyze", async (req, res) => {
   }
 });
 
-// SPA 폴백 (알 수 없는 경로는 index.html로)
+app.use("/api", (_req, res) => res.status(404).json({ error: "요청한 항목을 찾을 수 없습니다." }));
+app.use((err, _req, res, _next) => {
+  res.status(err.status === 413 ? 413 : 400).json({ error: "요청 내용을 확인해 주세요." });
+});
+
+// 승인 회원만 앱에 접근할 수 있습니다.
 app.get("*", (req, res) => {
   res.sendFile(path.join(__dirname, "..", "public", "index.html"));
 });
 
 app.listen(PORT, () => {
   console.log(`✅ 서버 실행: http://localhost:${PORT}`);
-  console.log(`   제공자: ${PROVIDER_LABEL} | 모델: ${ai.model} | 키: ${ai.keyConfigured ? "설정됨" : "❌ 미설정 (.env 확인)"} | 로그인 검증: ${AUTH_ENABLED ? "ON" : "OFF(1단계)"}`);
+  console.log(`   제공자: ${PROVIDER_LABEL} | 모델: ${ai.model} | 키: ${ai.keyConfigured ? "설정됨" : "❌ 미설정 (.env 확인)"} | 로그인 검증: ON`);
 });

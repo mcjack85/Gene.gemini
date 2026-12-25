@@ -16,9 +16,8 @@
     return element;
   }
   async function read(path) {
-    const token = await getAccessToken();
-    const response = await fetch(API_BASE + "/api/insurance/products" + path, {
-      headers: token ? { Authorization: "Bearer " + token } : {}, cache: "no-store"
+    const response = await memberFetch("/api/insurance/products" + path, {
+      cache: "no-store"
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "조회에 실패했습니다.");

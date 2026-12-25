@@ -200,11 +200,10 @@
     submit.disabled = true;
     status.textContent = "보험사별로 비교할 상품을 찾고 있습니다…";
     try {
-      const token = await getAccessToken();
       if (seq !== revision) return;
-      const res = await fetch(API_BASE + "/api/insurance/match", {
+      const res = await memberFetch("/api/insurance/match", {
         method: "POST", cache: "no-store",
-        headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
       const data = await res.json();

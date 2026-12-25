@@ -21,7 +21,7 @@
 3. 배포 설정에서 **환경변수 입력**:
    - 기본 `LLM_PROVIDER=openai`에서는 `OPENAI_API_KEY`를 입력합니다. `OPENAI_ANALYSIS_MODEL=gpt-6.3-astra`는 리포트, `OPENAI_MODEL=gpt-4o-mini`는 보험 상품 매칭에 사용합니다.
    - Gemini를 선택할 경우 `LLM_PROVIDER=gemini`와 `GEMINI_API_KEY`를 설정합니다.
-   - (2단계 쓸 때) `SUPABASE_URL`, `SUPABASE_ANON_KEY`
+   - 아래 회원 인증 설정을 확인하고 `APP_ORIGIN`에 실제 서비스 주소를 지정합니다.
 4. **Create** → 몇 분 뒤 `https://gene-platform-xxxx.onrender.com` 발급. 끝.
 
 > 무료 플랜은 일정 시간 미사용 시 잠들었다가 첫 요청에 수십 초 깨어나는 특성이 있습니다. 상시 가동이 필요하면 유료 플랜 또는 Railway를 쓰세요.
@@ -51,11 +51,15 @@ docker run -p 3000:3000 -e GEMINI_API_KEY=... gene-platform
 
 ---
 
-## 프론트/백엔드를 따로 배포하는 경우
-기본은 한 서버가 프론트까지 서빙하므로 `public/config.js` 의 `API_BASE` 는 `""` 로 둡니다.
-프론트(Vercel/Netlify)와 백엔드를 **다른 도메인**에 둘 때만:
-- `public/config.js` 의 `API_BASE` 를 백엔드 주소로
-- 백엔드 `.env`(또는 환경변수) 에 `ALLOWED_ORIGIN` = 프론트 도메인
+## 회원 인증과 Gmail 발송
+
+1. 기존 설치는 연결된 Supabase 서울 프로젝트를 사용합니다. 새 설치에서는 `supabase/migrations`의 SQL을 순서대로 적용하고 서버에 `SUPABASE_URL`과 `SUPABASE_PUBLISHABLE_KEY`를 함께 지정합니다. 서비스 역할 키는 사용하지 않습니다.
+2. 첫 가입 전에 Supabase SQL Editor에서 `insert into gene_private.owner_email(email) values ('admin@example.com');`을 실제 관리자 이메일로 한 번 실행합니다. 지정된 이메일이 인증되어야 관리자 계정이 됩니다. 최초 가입자나 가입 요청의 메타데이터에 권한을 주지 않습니다.
+3. Supabase Authentication에서 이메일 가입과 Confirm email을 켭니다. Site URL은 운영 서비스 주소로 설정합니다. 서버의 `APP_ORIGIN`은 같은 주소로 끝에 슬래시 없이 입력합니다. 현재 주소는 `https://gene-platform.onrender.com`입니다.
+4. Authentication의 SMTP 설정에서 Custom SMTP를 켭니다. 발신 주소와 사용자명은 발송용 Gmail 주소로 지정하고, 호스트 `smtp.gmail.com`, 포트 `465`, 비밀번호는 2단계 인증 후 발급한 [Google 앱 비밀번호](https://myaccount.google.com/apppasswords)를 사용합니다. SMTP 비밀값은 Supabase 대시보드에서만 입력하세요. Workspace 정책에서 앱 비밀번호를 허용해야 합니다.
+5. SMTP 연결 전에는 Supabase 내장 메일이 팀 주소에만 제한적으로 발송됩니다. 실제로 가입할 이메일에서 인증 메일 수신, 인증 링크, 승인과 비밀번호 로그인을 점검하세요. SMTP 자동 발송은 인증 메일에만 적용됩니다.
+6. 비밀번호 로그인 후 발급된 토큰은 Secure, HttpOnly 속성의 호스트 전용 쿠키로 전달됩니다. 서버는 PostgREST가 검증한 JWT와 현재 DB 세션을 확인합니다. 인증서가 있는 같은 출처로 배포합니다. Render 외 프록시 환경에서는 IP 제한에 사용하는 신뢰 프록시 수를 인프라에 맞추세요.
+
 ## 보험 공시 조회 설정
 
 Render 서비스의 **Environment**에서 `DATA_GO_KR_SERVICE_KEY`에 공공데이터포털 일반 인증키(Decoding)를 등록합니다. 같은 계정에서 [예금보험공사 예금자보호 금융상품](https://www.data.go.kr/data/3037352/openapi.do)과 [금융위원회 실손보험정보](https://www.data.go.kr/data/15094797/openapi.do)의 활용을 각각 신청하세요.

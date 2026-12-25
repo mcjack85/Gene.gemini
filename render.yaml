@@ -27,7 +27,5 @@ services:
       # 보험사별 상품 매칭용 모델
       - key: OPENAI_MODEL
         value: gpt-4o-mini
-      - key: SUPABASE_URL
-        sync: false          # 2단계(로그인) 쓸 때만 입력
-      - key: SUPABASE_ANON_KEY
-        sync: false
+      - key: APP_ORIGIN
+        value: https://gene-platform.onrender.com

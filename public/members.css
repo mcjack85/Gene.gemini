@@ -1,0 +1,26 @@
+body[hidden],#btn-members[hidden] {display:none!important}
+#btn-members,#members-panel button {border-radius:8px;font-size:13px;padding:8px 11px;background:#edf3ff;color:#2445ab;font-weight:650;white-space:nowrap}
+#auth-status {flex-shrink:0}
+#members-panel {width:min(570px,94vw);border:0;border-radius:18px;margin:auto;padding:24px;color:#142a45;background:white;max-height:86dvh;box-shadow:0 14px 60px #0a225827}
+#members-panel::backdrop {background:#12223b90}
+.members-heading {display:flex;align-items:center;justify-content:space-between}
+#members-title {font-size:21px;font-weight:750}
+#members-panel p,#members-panel small,#members-status {font-size:13px;line-height:1.65;color:#54667e}
+#members-panel p {margin:12px 0}
+#members-status {color:#23469c;font-weight:650}
+#members-list {margin:16px 0}
+#members-list li {display:flex;align-items:center;gap:8px;padding:15px 0;border-top:1px solid #e4e8ef}
+#members-list li div {flex:1;min-width:0}
+#members-list strong,#members-list small {display:block;overflow-wrap:anywhere}
+#members-list strong {font-size:14px}
+#members-panel .allow {background:#2854d5;color:white}
+#members-panel .stop {background:#fff1f2;color:#9b2635}
+#members-panel button:hover,#btn-members:hover {filter:brightness(.94)}
+@media(max-width:1100px) {
+  body>header>div:first-child {height:auto;padding-block:10px;flex-wrap:wrap;gap:8px}
+  body>header>div:first-child>div:nth-child(2) {flex-wrap:wrap;gap:6px}
+  #auth-email {display:none}
+  #members-panel {padding:18px}
+  #members-list li {flex-wrap:wrap}
+  #members-list li div {flex-basis:100%}
+}
