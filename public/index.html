@@ -175,7 +175,7 @@
         <!-- 유전자 실시간 검색창 -->
         <div class="mb-3">
           <div class="relative">
-            <input type="text" id="gene-search-input" placeholder="유전자명 또는 설명 검색 (예: APOE, P53, 치매, 엽산, 위암...)" class="w-full text-xs px-3.5 py-2 pl-9 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition">
+            <input type="text" id="gene-search-input" placeholder="유전자명, rs 번호 또는 설명 검색 (예: APOE, P53, 치매, 엽산, 위암...)" class="w-full text-xs px-3.5 py-2 pl-9 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition">
             <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
             </svg>
@@ -523,6 +523,27 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
     }
 
     // 결과지 돌연변이 표의 첫 등장 순서. 메틸화 검사는 별도 판정 방식이다.
+    // rs No..pdf의 유전자별 참고 목록. 키는 검사 카드 ID이며 P53과 TP53은 별도 항목이다.
+    const rsReferences = {
+      APOE: { ids: ["rs7412"], pending: ["rs4293258"] },
+      BRCA1: { ids: ["rs80357318"] },
+      BRCA2: { ids: ["rs144848"] },
+      ACE: { ids: ["rs4341"] },
+      MTHFR1: { ids: ["rs1801133", "rs1801131"] },
+      BRAF: { ids: ["rs113488022"] },
+      hMSH2: { ids: ["rs4987188"] },
+      P53: { ids: ["rs1042522"] },
+      EGFR: { ids: ["rs121434568"] }
+    };
+
+    function rsLabel(id) {
+      const ref = rsReferences[id];
+      if (!ref) return "";
+      const note = ref.ids.length > 1 ? " (검사 위치 미확정)" : "";
+      const pending = ref.pending ? " · 추가 번호 확인 중" : "";
+      return "참고 " + ref.ids.join(", ") + note + pending;
+    }
+
     function marker(id, alleles, category, desc) {
       const [a, b] = alleles;
       const [normal, hetero, homo] = id === "APOE"
@@ -649,7 +670,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         const matchesCategory = currentFilterCategory === "ALL" || g.category === currentFilterCategory;
         if (!matchesCategory) return false;
         if (!term) return true;
-        return g.name.toLowerCase().includes(term) || g.id.toLowerCase().includes(term) || g.desc.toLowerCase().includes(term);
+        return rsLabel(g.id).toLowerCase().includes(term) || g.name.toLowerCase().includes(term) || g.id.toLowerCase().includes(term) || g.desc.toLowerCase().includes(term);
       });
 
       let normalCount = 0;
@@ -706,6 +727,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
               <span class="font-bold text-sm text-slate-900">${gene.name}</span>
               ${statusBadge}
             </div>
+            ${rsLabel(gene.id) ? `<p class="text-xs text-indigo-700 mb-1">${rsLabel(gene.id)}</p>` : ""}
             <p class="text-xs text-slate-500 truncate" title="${gene.desc}">${gene.desc}</p>
           </div>
 
@@ -754,23 +776,16 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       const incSupplements = supEl ? supEl.checked : true;
       const incInsurance = insEl ? insEl.checked : true;
 
-      let geneEntries = [];
-
-      GENE_DATABASE.forEach(gene => {
+      const geneEntries = [];
+      const references = [];
+      for (const gene of GENE_DATABASE) {
         const lvl = currentSelectedLevels[gene.id] || "NORMAL";
-        const levelData = gene.levels[lvl];
-
-        if (mutationOnly) {
-          if (lvl === "HETERO") {
-            geneEntries.push(`${gene.name} : ${levelData.genotype} (이형접합 변이)`);
-          } else if (lvl === "HOMO") {
-            geneEntries.push(`${gene.name} : ${levelData.genotype} (동형접합 변이 - 고위험)`);
-          }
-        } else {
-          const statusText = lvl === "NORMAL" ? "정상" : (lvl === "HETERO" ? "이형접합 변이" : "동형접합 변이");
-          geneEntries.push(`${gene.name} : ${levelData.genotype} (${statusText})`);
-        }
-      });
+        if (mutationOnly && lvl === "NORMAL") continue;
+        const status = { NORMAL: "정상", HETERO: "이형접합 변이", HOMO: "동형접합 변이" };
+        geneEntries.push(`${gene.name} : ${gene.levels[lvl].genotype} (${status[lvl]})`);
+        const label = rsLabel(gene.id);
+        if (label) references.push(`${gene.name} — ${label}`);
+      }
 
       let prompt = `다음은 [${name} 님 (${info})]의 ${currentGenderMode === "MALE" ? "남성" : "여성"} 유전자 검사 결과입니다.\n`;
       if (note) {
@@ -779,6 +794,11 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       prompt += `\n[유전자 검사 항목 / 변이상태 (3단계 표준 분류)]\n`;
       prompt += geneEntries.length > 0 ? geneEntries.join("\n") : "감지된 변이 항목이 없습니다. (모두 정상 상태)";
       prompt += `\n\n`;
+
+      if (references.length) {
+        prompt += "[제공 자료의 유전자별 rsID 참고 목록]\n" + references.join("\n") + "\n";
+      }
+      prompt += "참고 번호는 개인의 검사 위치나 변이 보유를 확정하지 않습니다. 유전자형을 특정 rsID에 임의로 배정하거나 접합 상태만으로 위험도를 단정하지 마세요. 미제공 번호는 추정하거나 반복 요청하지 말고 해석 한계를 명시하세요.\n\n";
 
       prompt += `위 검사 결과를 바탕으로 다음 사항들을 전문적이고 알기 쉽게 정리한 종합 상담 리포트를 작성해줘:\n\n`;
       prompt += `1. **개별 유전자 역할, 변이 반응 및 대처 방안 (마크다운 표 형식)**\n`;
