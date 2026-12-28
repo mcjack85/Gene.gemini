@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>유전자 검사 변이 분석기 - 3단계 상태 체크 시스템</title>
+  <title>유전자 검사 변이 분석기 - 유전자형과 메틸화 검사</title>
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -64,7 +64,7 @@
             <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">유전자 검사 변이 분석기</h1>
             <span id="gender-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-pink-100 text-pink-700 border-pink-200">여성 검사 모드</span>
           </div>
-          <p class="text-xs text-slate-500">남/여 3단계 변이 체크 (정상 / 이형접합 / 동형접합) · AI 상담 리포트</p>
+          <p class="text-xs text-slate-500">남녀 검사표별 유전자형·메틸화 결과 입력 및 AI 상담 리포트</p>
         </div>
       </div>
       
@@ -161,12 +161,12 @@
         
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
-            <h2 id="section-title" class="text-base font-bold text-slate-900">검사항목별 변이상태 체크 (여성 검사 46항목)</h2>
-            <p class="text-xs text-slate-500 mt-0.5">각 항목의 <strong>[정상]</strong>, <strong>[이형접합(주의)]</strong>, <strong>[동형접합(고위험)]</strong>을 클릭해 테스트하세요.</p>
+            <h2 id="section-title" class="text-base font-bold text-slate-900">유전자 검사 결과 입력</h2>
+            <p class="text-xs text-slate-500 mt-0.5">검사표에 표시된 값만 선택하세요. 다시 누르면 선택이 해제됩니다.</p>
           </div>
           <!-- 카테고리 탭 -->
           <div class="flex flex-wrap gap-1" id="filter-buttons">
-            <button class="filter-btn active text-xs px-2.5 py-1.5 rounded-lg font-medium transition bg-slate-900 text-white shadow-xs" data-category="ALL">시트 순서 전체 (46)</button>
+            <button class="filter-btn active text-xs px-2.5 py-1.5 rounded-lg font-medium transition bg-slate-900 text-white shadow-xs" data-category="ALL">변이 검사</button>
             <button class="filter-btn text-xs px-2.5 py-1.5 rounded-lg font-medium transition bg-slate-100 text-slate-700 hover:bg-slate-200" data-category="CANCER">종양/암</button>
             <button class="filter-btn text-xs px-2.5 py-1.5 rounded-lg font-medium transition bg-slate-100 text-slate-700 hover:bg-slate-200" data-category="CARDIO">심뇌혈관</button>
             <button class="filter-btn text-xs px-2.5 py-1.5 rounded-lg font-medium transition bg-slate-100 text-slate-700 hover:bg-slate-200" data-category="METABOLISM">치매/대사</button>
@@ -177,7 +177,7 @@
         <!-- 유전자 실시간 검색창 -->
         <div class="mb-3 flex gap-2">
           <div class="relative flex-1 min-w-0">
-            <input type="search" id="gene-search-input" aria-label="유전자명, rs 번호 또는 설명 검색" class="w-full text-xs px-3.5 py-2 pl-9 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition">
+            <input type="search" id="gene-search-input" aria-label="유전자명, 질환명, rs 번호 또는 설명 검색" class="w-full text-xs px-3.5 py-2 pl-9 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition">
             <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
             </svg>
@@ -190,23 +190,36 @@
         <div class="grid grid-cols-3 gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 mb-4 text-center">
           <div class="py-1.5 px-2 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center justify-center gap-1.5">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-            <span class="text-xs font-semibold">정상 (Wild):</span>
+            <span class="text-xs font-semibold">변이 없음</span>
             <span id="count-normal" class="text-xs font-bold font-mono">0</span>
           </div>
           <div class="py-1.5 px-2 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 flex items-center justify-center gap-1.5">
             <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-            <span class="text-xs font-semibold">이형접합 (주의):</span>
+            <span class="text-xs font-semibold">변이 1개</span>
             <span id="count-hetero" class="text-xs font-bold font-mono">0</span>
           </div>
           <div class="py-1.5 px-2 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 flex items-center justify-center gap-1.5">
             <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-            <span class="text-xs font-semibold">동형접합 (고위험):</span>
+            <span class="text-xs font-semibold">변이 2개</span>
             <span id="count-homo" class="text-xs font-bold font-mono">0</span>
           </div>
         </div>
 
-        <!-- 유전자 리스트 동적 렌더링 컨테이너 -->
+        <div class="flex flex-wrap justify-between gap-1 text-xs text-slate-600 mb-2">
+          <strong id="entry-count" aria-live="polite"></strong>
+          <span>APOE는 E4 개수로 집계</span>
+        </div>
+        <p id="legacy-apoe" class="text-xs text-amber-900 bg-amber-50 p-3 mb-2 rounded-lg" hidden></p>
         <div id="gene-cards-container" class="space-y-2.5 max-h-[640px] overflow-y-auto pr-1"></div>
+
+        <section id="methylation-panel" class="mt-4 border-t border-slate-200 pt-4" aria-labelledby="methylation-title">
+          <div class="flex justify-between items-center gap-2">
+            <h3 id="methylation-title" class="font-bold text-slate-900 text-sm">유전자 메틸화 검사</h3>
+            <span id="methylation-count" class="text-xs font-semibold text-teal-700"></span>
+          </div>
+          <p class="text-xs text-slate-500 mt-1 mb-3">결과지 오른쪽 표에서 색이 칠해진 칸을 선택하세요. 변이 개수와 별도로 기록합니다.</p>
+          <div id="methylation-cards" class="grid gap-2 sm:grid-cols-2"></div>
+        </section>
 
       </div>
 
@@ -226,8 +239,8 @@
         <!-- 옵션 체크박스 -->
         <div class="space-y-1.5 mb-3 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-700">
           <label class="flex items-center gap-2 cursor-pointer select-none">
-            <input type="checkbox" id="opt-mutation-only" checked class="rounded text-blue-600 focus:ring-blue-500 w-4 h-4">
-            <span class="font-semibold text-slate-900">변이 감지 항목만 선별 추출 (정상 제외)</span>
+            <input type="checkbox" id="opt-mutation-only" class="rounded text-blue-600 focus:ring-blue-500 w-4 h-4">
+            <span class="font-semibold text-slate-900">변이가 있는 항목만 추출 (메틸화는 별도 포함)</span>
           </label>
           <label class="flex items-center gap-2 cursor-pointer select-none">
             <input type="checkbox" id="opt-include-supplements" checked class="rounded text-blue-600 focus:ring-blue-500 w-4 h-4">
@@ -300,7 +313,7 @@
         <button id="btn-close-batch" class="text-slate-400 hover:text-slate-700 text-lg font-bold">✕</button>
       </div>
       <p class="text-xs text-slate-500 mb-3">
-        검사 항목과 유전자형을 한 줄에 하나씩 붙여넣으세요. <strong id="batch-panel-gene"></strong>과 남녀 공통 항목인 <strong>TP53</strong>은 각각 입력하세요.
+        검사 항목과 유전자형을 한 줄에 하나씩 붙여넣으세요. <strong id="batch-panel-gene"></strong>과 남녀 공통 항목인 <strong>TP53</strong>은 각각 입력하세요. 메틸화는 색이 칠해진 값 하나만 입력하세요.
       </p>
       <textarea id="batch-input" rows="8" aria-labelledby="batch-modal-title" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none mb-4 leading-relaxed"></textarea>
       <p id="batch-warning" role="alert" class="text-xs text-rose-700 mb-3" hidden></p>
@@ -457,7 +470,7 @@
       MTHFR1: { ids: ["rs1801133", "rs1801131"] },
       BRAF: { ids: ["rs113488022"] },
       hMSH2: { ids: ["rs4987188"] },
-      P53: { ids: ["rs1042522"] },
+      P53: { ids: ["rs1042522"], referenceOnly: true, note: "유방암 자료의 번호로, 자궁암 검사 위치는 미확인" },
       EGFR: { ids: ["rs121434568"] }
     };
 
@@ -468,20 +481,42 @@
         const pairs = Object.entries(ref.byDisease).map(([disease, rs]) => disease + " " + rs);
         return "제공 자료 기준 · " + pairs.join(" · ") + " (질환별 연관성 미검증)";
       }
-      const note = ref.ids.length > 1 ? " (검사 위치 미확정)" : "";
+      const note = ref.note ? " (" + ref.note + ")" : ref.ids.length > 1 ? " (검사 위치 미확정)" : "";
       return "참고 " + ref.ids.join(", ") + note;
     }
 
+    const apoeGenotypes = ["E2E2", "E2E3", "E3E3", "E2E4", "E3E4", "E4E4"];
+    const methylationIds = ["P16M", "RASSF1A"];
+    const methylationCodes = ["TG", "CG"];
+    const levelNames = ["정상", "이형접합", "동형접합 변이"];
+
     function marker(id, alleles, category, desc) {
       const [a, b] = alleles;
-      const [normal, hetero, homo] = id === "APOE"
-        ? ["E2E2/E2E3/E3E3", "E2E4/E3E4", "E4E4"]
-        : [a + a, a + b, b + b];
-      return { id, name: id, category, desc, levels: {
-        NORMAL: { genotype: normal },
-        HETERO: { genotype: hetero },
-        HOMO: { genotype: homo }
-      }};
+      const levels = id === "APOE"
+        ? Object.fromEntries(apoeGenotypes.map(genotype => [
+            genotype, { genotype, count: genotype.split("E4").length - 1 }
+          ]))
+        : {
+            NORMAL: { genotype: a + a, count: 0 },
+            HETERO: { genotype: a + b, count: 1 },
+            HOMO: { genotype: b + b, count: 2 }
+          };
+      return { id, name: id, category, desc, levels };
+    }
+
+    function resultFor(gene) {
+      const key = currentSelectedLevels[gene.id];
+      if (!Object.hasOwn(gene.levels, key)) return null;
+      return gene.levels[key];
+    }
+
+    function resultLabel(gene, value) {
+      return gene.id === "APOE" ? `E4 ${value.count}개` : levelNames[value.count];
+    }
+
+    function methylationEntries() {
+      return methylationIds.filter(id => methylationCodes.includes(currentSelectedLevels[id]))
+        .map(id => ({ id, code: currentSelectedLevels[id] }));
     }
 
     const legacyIds = { "IL-1B": "IL1B", "IL-1RN": "1L-1RN", "IL-17A": "1L-17A", MTHFR1: "MTFHR1" };
@@ -490,7 +525,7 @@
     // TP53은 두 표에 별도로 있으므로 P53의 별칭으로 처리하지 않는다.
     const panelMarkers = {
       MALE: marker("P21", "SA", "CANCER", "남성 검사 · 전립선암 검사표의 P21 항목"),
-      FEMALE: marker("P53", "GT", "CANCER", "여성 검사 · 유방암 검사표의 P53 항목")
+      FEMALE: marker("P53", "GT", "CANCER", "여성 검사 · 자궁암 검사표의 P53 항목")
     };
     const commonTP53 = marker("TP53", "GT", "CANCER", "남녀 공통 항목 · DNA 손상 반응과 세포 사멸 조절");
 
@@ -528,7 +563,7 @@
       marker("FOXE1", "GA", "CANCER", "갑상선 전사인자 2 / 갑상선암 감수성"),
       marker("NKX2-1", "CT", "CANCER", "갑상선 및 폐 발달 전사인자 / 갑상선암"),
       marker("FLT-3", "AG", "CANCER", "조혈모세포 분화 키나아제 / 급성 골수성 백혈병"),
-      marker("APOE", "", "METABOLISM", "아포지단백 E / 지질 대사 및 치매 검사 항목"),
+      marker("APOE", "", "METABOLISM", "치매 검사표 상단의 정확한 두 대립유전자를 선택하세요."),
       marker("ACE", "ID", "CARDIO", "안지오텐신 전환 효소 / 혈관 수축 및 체액 저류 (혈압)"),
       marker("NOS3", "TC", "CARDIO", "혈관내피 일산화질소(NO) 합성 효소 / 혈관 확장력"),
       marker("PHACTR1", "AG", "CARDIO", "관상동맥 석회화 및 조기 심근경색 감수성"),
@@ -576,7 +611,7 @@
       marker("DAB2IP", "AG", "CANCER", "전립선암 검사 항목"),
       marker("CYP1B1", "GA", "CANCER", "전립선암 검사 항목"),
       marker("EHBP1", "CT", "CANCER", "전립선암 검사 항목"),
-      marker("APOE", "", "METABOLISM", "아포지단백 E / 지질 대사 및 치매 검사 항목"),
+      marker("APOE", "", "METABOLISM", "치매 검사표 상단의 정확한 두 대립유전자를 선택하세요."),
       marker("ACE", "ID", "CARDIO", "안지오텐신 전환 효소 / 남성 고혈압 및 심근경색·좌심실 비대"),
       marker("NOS3", "TC", "CARDIO", "혈관 확장 일산화질소(NO) 생성 / 발기부전 및 관상동맥 확장력"),
       marker("PHACTR1", "AG", "CARDIO", "관상동맥 석회화 및 조기 급성심근경색 감수성"),
@@ -595,7 +630,57 @@
     let GENE_DATABASE = FEMALE_GENE_DATABASE;
     function getActiveDB() { return currentGenderMode === "MALE" ? MALE_GENE_DATABASE : FEMALE_GENE_DATABASE; }
 
+    // 질환별 상세표에서 확인한 항목만 연결한다. 요약표의 빈 행은 제외한다.
+    const reportTables = {
+      MALE: {
+        "위암": "IL-1B IL-1RN IL-17A CDH1 MLH1 TP53 APC2 GSTP APC K-RAS".split(" "),
+        "폐암": "CYP1A1 GSTM1 EGFR PRB K-RAS TP53 APC PTEN GSTP".split(" "),
+        "대장암": "CYP2E1 hMSH2 ADIPOQ K-RAS MLH1 TP53 APC APC2 MTHFR1 PRB".split(" "),
+        "간암": "K-RAS TNF HFE GSTP CDH1 TP53 APC PTEN".split(" "),
+        "췌장암": "BRCA2 TP53 ABO ATM K-RAS MLH1 CDH1 APC".split(" "),
+        "갑상선암": "BRAF FOXE1 NKX2-1 APC2 TP53 PTEN CDH1 GSTP MLH1 K-RAS".split(" "),
+        "급성백혈병": "FLT-3 GSTM1 GSTP TP53 PRB".split(" "),
+        "전립선암": "P21 DAB2IP CYP1B1 EHBP1 GSTM1 PTEN TP53 APC2 PRB APC".split(" "),
+        "치매": "APOE".split(" "),
+        "심혈관질환": "ACE ABO".split(" "),
+        "심근경색증": "NOS3 PHACTR1 AP3D2-DOT2L PLCL2".split(" "),
+        "뇌졸중": "MTHFR1 HDAC9 PITX2".split(" "),
+        "당뇨": "FABP2 SLC30A8 KCNQ1".split(" "),
+        "혈압": "AGT UMOD".split(" "),
+        "면역": "IL-17A IL-1B IL-1RN TNF HFE PLCL2 PHACTR1 NOS3".split(" "),
+        "대사": "ADIPOQ GSTM1 GSTP CYP1A1 CYP2E1 TP53 ABO PRB".split(" ")
+      },
+      FEMALE: {
+        "위암": "IL-1B IL-1RN IL-17A CDH1 MLH1 TP53 APC2 ERBB2 K-RAS APC GSTP".split(" "),
+        "폐암": "CYP1A1 GSTM1 EGFR PRB K-RAS TP53 GSTP APC PTEN".split(" "),
+        "대장암": "CYP2E1 hMSH2 ADIPOQ K-RAS MLH1 TP53 APC APC2 MTHFR1 PRB ESR".split(" "),
+        "간암": "K-RAS TNF HFE APC CDH1 GSTP TP53 PTEN".split(" "),
+        "췌장암": "BRCA2 TP53 ABO ATM K-RAS MLH1 CDH1 APC".split(" "),
+        "유방암": "BRCA1 BRCA2 ERBB2 CDH1 TP53 GSTP BRAF ESR PTEN K-RAS GSTM1".split(" "),
+        "난소암": "BRCA2 ESR PGR PTEN ERBB2 MLH1 PRB BRAF APC".split(" "),
+        "자궁암": "P53 ERBB2 TP53 PTEN BRCA1 GSTM1 ESR GSTP MLH1 PRB CDH1".split(" "),
+        "갑상선암": "BRAF FOXE1 NKX2-1 APC2 TP53 PTEN GSTP K-RAS MLH1 CDH1".split(" "),
+        "급성백혈병": "FLT-3 GSTM1 GSTP TP53 ESR PRB".split(" "),
+        "치매": "APOE".split(" "),
+        "심혈관질환": "ACE ABO".split(" "),
+        "심근경색증": "NOS3 PHACTR1 AP3D2-DOT2L PLCL2".split(" "),
+        "뇌졸중": "MTHFR1 HDAC9 PITX2".split(" "),
+        "당뇨": "FABP2 SLC30A8 KCNQ1".split(" "),
+        "혈압": "AGT UMOD".split(" "),
+        "면역": "IL-17A IL-1B IL-1RN TNF HFE PLCL2 PHACTR1 NOS3".split(" "),
+        "대사": "ADIPOQ GSTM1 GSTP CYP1A1 CYP2E1 TP53 ABO PRB PGR".split(" ")
+      }
+    };
+
+    function reportSections(id) {
+      return Object.entries(reportTables[currentGenderMode]).filter(([, ids]) => ids.includes(id)).map(([name]) => name);
+    }
+
     function matchesGeneSearch(gene, term) {
+      if (term === "메틸화" || term === "메틸화 검사") return false;
+      if (Object.hasOwn(reportTables.MALE, term) || Object.hasOwn(reportTables.FEMALE, term)) {
+        return reportTables[currentGenderMode][term]?.includes(gene.id) ?? false;
+      }
       const id = term.toUpperCase().replace(/-/g, "");
       if (id === "P21" || id === "P53" || id === "TP53") return gene.id === id;
       return [gene.id, gene.name, gene.desc, rsLabel(gene.id)].some(s => s.toLowerCase().includes(term));
@@ -615,31 +700,44 @@
         return matchesGeneSearch(g, term);
       });
 
+      if (Object.hasOwn(reportTables[currentGenderMode], term)) {
+        const order = reportTables[currentGenderMode][term];
+        filteredGenes.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      }
       const panelGene = panelMarkers[currentGenderMode];
       const shortcut = document.getElementById("btn-panel-gene");
       const selected = filteredGenes.length === 1 && filteredGenes[0] === panelGene;
       shortcut.setAttribute("aria-pressed", String(selected));
       shortcut.title = selected ? "전체 항목 보기" : panelGene.id + "만 보기";
 
-      let normalCount = 0;
-      let heteroCount = 0;
-      let homoCount = 0;
-
-      GENE_DATABASE.forEach(gene => {
-        const lvl = currentSelectedLevels[gene.id] || "NORMAL";
-        if (lvl === "NORMAL") normalCount++;
-        else if (lvl === "HETERO") heteroCount++;
-        else if (lvl === "HOMO") homoCount++;
+      const counts = [0, 0, 0];
+      for (const gene of GENE_DATABASE) {
+        const result = resultFor(gene);
+        if (result) counts[result.count]++;
+      }
+      ["normal", "hetero", "homo"].forEach((key, i) => {
+        document.getElementById("count-" + key).textContent = counts[i];
       });
+      document.getElementById("entry-count").textContent =
+        `변이 검사 입력 ${counts[0] + counts[1] + counts[2]} / ${GENE_DATABASE.length} · 메틸화 ${methylationEntries().length} / ${methylationIds.length}`;
 
-      const normalEl = document.getElementById("count-normal");
-      const heteroEl = document.getElementById("count-hetero");
-      const homoEl = document.getElementById("count-homo");
-      if (normalEl) normalEl.textContent = normalCount;
-      if (heteroEl) heteroEl.textContent = heteroCount;
-      if (homoEl) homoEl.textContent = homoCount;
+      const methylIds = methylationIds.filter(id => !term || (id + " 메틸화 검사").toLowerCase().includes(term));
+      document.getElementById("methylation-panel").hidden = !methylIds.length;
+      document.getElementById("methylation-count").textContent = `${methylationEntries().length} / ${methylationIds.length} 입력`;
+      document.getElementById("methylation-cards").innerHTML = methylIds.map(id => `
+        <div class="flex items-center justify-between gap-2 rounded-xl border border-teal-100 bg-teal-50/50 px-3 py-2.5" data-methylation-id="${id}">
+          <strong class="text-sm text-slate-800">${id}</strong>
+          <div class="inline-flex gap-1">
+            ${methylationCodes.map(code => `
+              <button type="button" class="level-btn text-xs font-bold border rounded-lg px-3 py-2 bg-white text-teal-800 aria-pressed:bg-teal-700 aria-pressed:text-white"
+                data-id="${id}" data-level="${code}" aria-label="${id} ${code}" aria-pressed="${currentSelectedLevels[id] === code}">${code}</button>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
 
       if (filteredGenes.length === 0) {
+        if (methylIds.length && term) return;
         const other = panelMarkers[currentGenderMode === "MALE" ? "FEMALE" : "MALE"];
         const message = term.toUpperCase().replace(/-/g, "") === other.id
           ? `선택한 검사에는 ${panelGene.id} 항목이 있습니다. TP53은 남녀 공통 항목입니다.`
@@ -649,62 +747,36 @@
       }
 
       filteredGenes.forEach(gene => {
-        const selected = currentSelectedLevels[gene.id] || "NORMAL";
-        const sheetIndex = GENE_DATABASE.findIndex(g => g.id === gene.id) + 1;
-
+        const selected = currentSelectedLevels[gene.id];
+        const result = resultFor(gene);
+        const apoe = gene.id === "APOE";
         const card = document.createElement("div");
         card.dataset.geneId = gene.id;
-
-        let borderClass = "border-slate-200 bg-white";
-        let statusBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">정상 (Wild)</span>`;
-        
-        if (selected === "HETERO") {
-          borderClass = "border-amber-300 bg-amber-50/60 ring-1 ring-amber-300";
-          statusBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white shadow-xs">이형접합 (주의)</span>`;
-        } else if (selected === "HOMO") {
-          borderClass = "border-rose-400 bg-rose-50/60 ring-1 ring-rose-400";
-          statusBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white shadow-xs">동형접합 (고위험)</span>`;
-        }
-
-        card.className = `p-3.5 rounded-xl border transition-all flex flex-col md:flex-row md:items-center justify-between gap-3 ${borderClass}`;
-
+        const styles = ["border-emerald-200 bg-emerald-50/30", "border-amber-300 bg-amber-50/60", "border-rose-300 bg-rose-50/60"];
+        const active = ["bg-emerald-700", "bg-amber-700", "bg-rose-700"];
+        const badge = result ? resultLabel(gene, result) : "미입력";
+        card.className = `p-3.5 rounded-xl border transition-all flex flex-col md:flex-row md:items-center justify-between gap-3 ${result ? styles[result.count] : "border-slate-200 bg-white"}`;
         card.innerHTML = `
           <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2 mb-1">
-              <span class="text-[10px] font-mono font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200">${sheetIndex}</span>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span class="text-[10px] font-mono font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200">${GENE_DATABASE.indexOf(gene) + 1}</span>
               <span class="font-bold text-sm text-slate-900">${gene.name}</span>
-              ${statusBadge}
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${result ? active[result.count] + ' text-white' : 'bg-slate-100 text-slate-500'}">${badge}</span>
             </div>
             ${rsLabel(gene.id) ? `<p class="text-xs text-indigo-700 mb-1">${rsLabel(gene.id)}</p>` : ""}
-            <p class="text-xs text-slate-500 truncate" title="${gene.desc}">${gene.desc}</p>
+            <p class="text-xs text-slate-600" title="${gene.desc}">결과지 · ${reportSections(gene.id).join(" · ")}</p>
+            ${apoe ? '<p class="text-xs text-slate-500 mt-1">치매 검사표 상단에서 두 대립유전자를 확인하세요.</p>' : ""}
           </div>
-
-          <!-- 3단계 선택 버튼 -->
-          <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100/90 p-0.5 shrink-0 self-start md:self-center">
-            
-            <button type="button" data-id="${gene.id}" data-level="NORMAL" class="level-btn text-xs px-2.5 py-1.5 rounded-md font-medium transition flex items-center gap-1 ${
-              selected === 'NORMAL' ? 'bg-emerald-600 text-white font-bold shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200'
-            }">
-              <span>정상</span>
-              <span class="text-[10px] opacity-80 font-mono">(${gene.levels.NORMAL.genotype})</span>
-            </button>
-
-            <button type="button" data-id="${gene.id}" data-level="HETERO" class="level-btn text-xs px-2.5 py-1.5 rounded-md font-medium transition flex items-center gap-1 ${
-              selected === 'HETERO' ? 'bg-amber-500 text-white font-bold shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200'
-            }">
-              <span>이형접합</span>
-              <span class="text-[10px] opacity-80 font-mono">(${gene.levels.HETERO.genotype})</span>
-            </button>
-
-            <button type="button" data-id="${gene.id}" data-level="HOMO" class="level-btn text-xs px-2.5 py-1.5 rounded-md font-medium transition flex items-center gap-1 ${
-              selected === 'HOMO' ? 'bg-rose-600 text-white font-bold shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200'
-            }">
-              <span>동형접합</span>
-              <span class="text-[10px] opacity-80 font-mono">(${gene.levels.HOMO.genotype})</span>
-            </button>
+          <div class="${apoe ? 'grid grid-cols-3' : 'flex flex-wrap'} gap-0.5 rounded-lg border border-slate-200 bg-slate-100/90 p-0.5 md:shrink-0 self-start md:self-center">
+            ${Object.entries(gene.levels).map(([key, option]) => `
+              <button type="button" data-id="${gene.id}" data-level="${key}" aria-label="${gene.id} ${option.genotype}" aria-pressed="${selected === key}"
+                class="level-btn text-xs px-2 py-2 rounded-md font-medium transition flex items-center justify-center gap-1 ${selected === key ? active[option.count] + ' text-white font-bold shadow-sm' : 'text-slate-700 hover:bg-slate-200'}">
+                ${apoe ? `<span class="font-mono px-2">${option.genotype}</span>` :
+                  `<span>${["정상", "이형접합", "동형접합"][option.count]}</span><span class="text-[11px] font-mono">(${option.genotype})</span>`}
+              </button>
+            `).join("")}
           </div>
         `;
-
         container.appendChild(card);
       });
     }
@@ -726,27 +798,35 @@
 
       const geneEntries = [];
       const references = [];
+      const methylation = methylationEntries();
       for (const gene of GENE_DATABASE) {
-        const lvl = currentSelectedLevels[gene.id] || "NORMAL";
-        if (mutationOnly && lvl === "NORMAL") continue;
-        const status = { NORMAL: "정상", HETERO: "이형접합 변이", HOMO: "동형접합 변이" };
-        geneEntries.push(`${gene.name} : ${gene.levels[lvl].genotype} (${status[lvl]})`);
+        const result = resultFor(gene);
+        if (!result || (mutationOnly && !result.count)) continue;
+        geneEntries.push(`${gene.name} : ${result.genotype} (${resultLabel(gene, result)}) · 결과지 항목 ${reportSections(gene.id).join(", ")}`);
         const label = rsLabel(gene.id);
-        if (label) references.push(`${gene.name} — ${label}`);
+        if (label && !rsReferences[gene.id].referenceOnly) references.push(`${gene.name} — ${label}`);
       }
 
       let prompt = `다음은 [${name} 님 (${info})]의 ${currentGenderMode === "MALE" ? "남성" : "여성"} 유전자 검사 결과입니다.\n`;
       if (note) {
         prompt += `* 특이사항 및 상담 메모: ${note}\n`;
       }
-      prompt += `\n[유전자 검사 항목 / 변이상태 (3단계 표준 분류)]\n`;
-      prompt += geneEntries.length > 0 ? geneEntries.join("\n") : "감지된 변이 항목이 없습니다. (모두 정상 상태)";
-      prompt += `\n\n`;
-      prompt += "검사 목록에 있는 항목명과 유전자형을 그대로 쓰고, 철자가 비슷해도 항목을 합치거나 줄여 쓰지 마세요. 목록에 없는 항목의 결과를 추가하지 마세요.\n";
-      if (!mutationOnly || currentSelectedLevels.TP53 !== "NORMAL") {
+      prompt += `\n[유전자 변이 검사 · ${mutationOnly ? "변이 항목만" : "입력한 항목 전체"}]\n`;
+      prompt += geneEntries.length ? geneEntries.join("\n") : "분석에 포함된 변이 검사 항목이 없습니다.";
+      if (methylation.length) {
+        prompt += "\n\n[유전자 메틸화 검사]\n";
+        prompt += methylation.map(({ id, code }) => `${id} : ${code} (메틸화)`).join("\n");
+        prompt += "\n메틸화는 결과지의 별도 표기입니다. 접합 상태나 변이 개수로 해석하지 마세요.";
+      }
+      prompt += "\n\n미입력 항목이나 필터로 제외된 값을 정상으로 간주하지 마세요.\n";
+      prompt += "질환명은 원본 검사표의 분류로만 쓰세요. 검사 목록에 있는 항목명과 유전자형을 그대로 쓰고, 철자가 비슷해도 항목을 합치거나 줄여 쓰지 마세요. 목록에 없는 항목의 결과를 추가하지 마세요.\n";
+      if (geneEntries.some(entry => entry.startsWith("TP53 : "))) {
         prompt += "남녀 공통 항목 TP53은 항상 TP53으로 표기하고 다른 항목의 유전자형이나 rs 번호를 연결하지 마세요.\n";
       }
 
+      if (geneEntries.some(entry => entry.startsWith("P53 : "))) {
+        prompt += "P53은 자궁암 검사표의 항목입니다. 다른 질환의 참고 번호를 사용하지 마세요.\n";
+      }
       if (references.length) {
         prompt += "[제공 자료의 유전자별 rsID 참고 목록]\n" + references.join("\n") + "\n";
       }
@@ -758,13 +838,13 @@
       prompt += `2. **종합 리스크 평가 및 핵심 연계 메커니즘**\n`;
       prompt += `   - 단일 유전자가 아닌 상호 작용하는 축별로 묶어 심층 분석:\n`;
       prompt += `     * 소화기 점막 및 전신 종양 억제 축\n`;
-      prompt += `     * 해독 불균형 및 산화 스트레스 축 (CYP1A1, GSTP, GSTM1, CYP2E1 등)\n`;
-      prompt += `     * 혈압 상승 및 혈관 내피 염증·경화 축 (ACE, AGT, PLCL2, HDAC9, MTHFR 등)\n`;
-      prompt += `     * 식후 대사 스트레스 및 뇌신경계 취약 축 (APOE, FABP2, SLC30A8 등)\n\n`;
+      prompt += `     * 해독 불균형 및 산화 스트레스 축\n`;
+      prompt += `     * 혈압 상승 및 혈관 내피 염증·경화 축\n`;
+      prompt += `     * 식후 대사 스트레스 및 뇌신경계 취약 축\n\n`;
 
       if (incSupplements) {
         prompt += `3. **맞춤 생활습관 및 식습관 가이드**\n`;
-        prompt += `   - 조리법 전환(탄 음식 배제, 찜·수비드), DASH/MIND 식단, 정기 내시경(위/대장/유방) 권장 주기.\n\n`;
+        prompt += `   - 조리법 전환(탄 음식 배제, 찜·수비드), DASH/MIND 식단, 정기 검진에 관해 의료진과 상담할 사항.\n\n`;
         prompt += `4. **맞춤 건강기능식품(영양제) 영역별 추천 (개수 제한 없이)**\n`;
         prompt += `   - 필수 1티어와 서포트 2티어로 분류하여 추천 (포스파티딜세린, rTG 오메가-3, 설포라판, 위점막보호제, 활성형 엽산, 항산화제 등 타깃 유전자 및 기전 명시).\n\n`;
       }
@@ -778,10 +858,9 @@
     }
 
     function applyPreset(presetKey) {
-      const db = getActiveDB();
       currentSelectedLevels = {};
       lastAiResult = lastAiModel = "";
-      db.forEach(gene => { currentSelectedLevels[gene.id] = "NORMAL"; });
+      document.getElementById("legacy-apoe").hidden = true;
 
       const nameEl = document.getElementById("user-name");
       const infoEl = document.getElementById("user-info");
@@ -799,7 +878,7 @@
         currentSelectedLevels["APC2"] = "HETERO";
         currentSelectedLevels["GSTP"] = "HETERO";
         currentSelectedLevels["CYP2E1"] = "HETERO";
-        currentSelectedLevels["APOE"] = "HETERO";
+        currentSelectedLevels["APOE"] = "E3E4";
         currentSelectedLevels["ACE"] = "HETERO";
         currentSelectedLevels["PLCL2"] = "HETERO";
         currentSelectedLevels["HDAC9"] = "HETERO";
@@ -836,7 +915,7 @@
         if (nameEl) nameEl.value = "고객 D";
         if (infoEl) infoEl.value = "50대 여성";
         if (noteEl) noteEl.value = "식후 유리지방산 스펀지 흡수, 췌장 아연 수송 및 알츠하이머 치매 관리형";
-        currentSelectedLevels["APOE"] = "HOMO";
+        currentSelectedLevels["APOE"] = "E4E4";
         currentSelectedLevels["FABP2"] = "HOMO";
         currentSelectedLevels["SLC30A8"] = "HOMO";
         currentSelectedLevels["KCNQ1"] = "HETERO";
@@ -883,7 +962,7 @@
         currentSelectedLevels["FABP2"] = "HOMO";
         currentSelectedLevels["SLC30A8"] = "HOMO";
         currentSelectedLevels["ADIPOQ"] = "HOMO";
-        currentSelectedLevels["APOE"] = "HETERO";
+        currentSelectedLevels["APOE"] = "E3E4";
         currentSelectedLevels["KCNQ1"] = "HETERO";
       }
 
@@ -936,7 +1015,7 @@
       currentGenderMode = mode;
       GENE_DATABASE = getActiveDB();
       const all = document.querySelector('.filter-btn[data-category="ALL"]');
-      all.textContent = `시트 순서 전체 (${GENE_DATABASE.length})`;
+      all.textContent = `변이 검사 전체 (${GENE_DATABASE.length})`;
       all.click();
       const isFemale = mode === "FEMALE";
       const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
@@ -953,15 +1032,16 @@
       document.getElementById("prompt-gender-badge").className = "text-xs " + badge;
       set("gender-badge", `${sex} 검사 모드`);
       set("prompt-gender-badge", `${sex} 리포트 모드`);
-      set("section-title", `검사항목별 변이상태 체크 (${sex} 검사 ${GENE_DATABASE.length}항목)`);
+      const panelTitle = `${sex} 검사 ${GENE_DATABASE.length + methylationIds.length}항목`;
+      set("section-title", panelTitle + " · 결과 입력");
       set("opt-insurance-label", "관심 보장과 보험 공시 확인 방법");
       set("btn-panel-gene", `${sex} ${focus.id}`);
-      document.getElementById("gene-search-input").placeholder = `${focus.id}, APOE, rs 번호 등 검색`;
-      set("batch-modal-title", `유전자 결과 일괄 입력 (${sex} 검사 ${GENE_DATABASE.length}항목)`);
+      document.getElementById("gene-search-input").placeholder = `${focus.id}, 질환명, rs 번호 검색`;
+      set("batch-modal-title", `유전자 결과 일괄 입력 (${panelTitle})`);
       set("batch-panel-gene", focus.id);
       document.getElementById("batch-input").placeholder = [
         `${focus.id} : ${focus.levels.HETERO.genotype}`, "TP53 : TT", "IL-1B : TT",
-        "CDH1 : AA", "GSTP : +-", "APOE : E3E4", "ACE : ID"
+        "GSTP : +-", "APOE : E3E4", "P16M : TG", "RASSF1A : CG"
       ].join("\n");
       document.getElementById("batch-warning").hidden = true;
       const note = document.getElementById("user-note");
@@ -977,6 +1057,10 @@
     function updateGeneLevels(changes) {
       // 새 입력으로 바뀐 뒤 이전 요청의 AI 결과가 저장되지 않도록 한다.
       currentSelectedLevels = { ...currentSelectedLevels, ...changes };
+      for (const [id, value] of Object.entries(changes)) {
+        if (value === null) delete currentSelectedLevels[id];
+        if (id === "APOE") document.getElementById("legacy-apoe").hidden = true;
+      }
       lastAiResult = lastAiModel = "";
       renderGeneCards();
       updatePrompt();
@@ -986,25 +1070,40 @@
       const changes = {};
       const skipped = new Set();
       const aliases = { GSTP1: "GSTP", MTHFR: "MTHFR1", MTFHR1: "MTHFR1", HER2: "ERBB2", ESR1: "ESR" };
-      // PDF에서 복사한 "P21 S A"도 두 글자를 모두 읽는다. 줄을 넘어 합치지 않는다.
-      const entries = text.replace(/\b(T?P-?53|P-?21)(?:[ \t]*[:=][ \t]*|[ \t]+)([A-Z])[ \t]+([A-Z])\b/gi, "$1:$2$3");
-      for (const match of entries.matchAll(/([A-Za-z0-9_-]+)(?:[ \t]*[:=][ \t]*|[ \t]+)([A-Za-z0-9+\/-]+)/g)) {
-        const rawGene = match[1].toUpperCase().replace(/-/g, "").replace(/^1L/, "IL");
-        const id = aliases[rawGene] || rawGene;
-        const target = GENE_DATABASE.find(g => g.id.replace(/-/g, "").toUpperCase() === id);
-        if (!target) {
-          if (id === "P21" || id === "P53") skipped.add(id);
-          continue;
+      const normalize = name => name.toUpperCase().replace(/-/g, "").replace(/^1L/, "IL");
+      const genes = new Map(GENE_DATABASE.map(g => [normalize(g.id), g]));
+
+      // 대립인자 표 전체나 상충하는 중복 결과를 하나의 검사값으로 추정하지 않는다.
+      for (const entry of text.split(/[\r\n,;]+|\s+(?=[A-Za-z0-9_-]+\s*[:=])/)) {
+        const match = entry.trim().match(/^["']?([A-Za-z0-9_-]+)["']?(?:\s*[:=]\s*|\s+)(.+)$/);
+        if (!match) continue;
+        const raw = normalize(match[1]);
+        const id = aliases[raw] || raw;
+        const target = genes.get(id);
+        const key = target?.id || id;
+        const value = match[2].trim().toUpperCase().replace(/Ε/g, "E");
+        let level;
+        if (methylationIds.includes(id)) {
+          const code = value.replace(/\s/g, "");
+          if (methylationCodes.includes(code)) level = code;
+        } else if (id === "APOE") {
+          const pair = value.match(/^(E[234])\s*\/?\s*(E[234])$/);
+          if (pair) level = [pair[1], pair[2]].sort().join("");
+        } else if (target) {
+          const code = value.replace(/\s/g, "").replace(/^([A-Z+-])\/([A-Z+-])$/, "$1$2");
+          level = Object.keys(target.levels).find(k => {
+            const genotype = target.levels[k].genotype;
+            return k === value || genotype === code ||
+              (k === "NORMAL" && (value === "WILD" || code + code === genotype)) ||
+              (k === "HETERO" && code.length === 2 && genotype === code[1] + code[0]);
+          });
         }
-        const value = match[2].toUpperCase().replaceAll("/", "");
-        const level = Object.keys(target.levels).find(key => {
-          const codes = target.levels[key].genotype.split("/");
-          return key === value || codes.includes(value)
-            || (key === "NORMAL" && (value === "WILD" || value + value === codes[0]))
-            || (key === "HETERO" && value.length === 2 && codes.includes(value[1] + value[0]));
-        });
-        if (level) changes[target.id] = level;
-        else if (target === panelMarkers[currentGenderMode] || target === commonTP53) skipped.add(target.id);
+        if (!level || (changes[key] && changes[key] !== level)) {
+          skipped.add(key);
+          delete changes[key];
+        } else if (!skipped.has(key)) {
+          changes[key] = level;
+        }
       }
       const count = Object.keys(changes).length;
       if (count) updateGeneLevels(changes);
@@ -1022,31 +1121,22 @@
       const info = document.getElementById("user-info").value.trim() || (currentGenderMode === "MALE" ? "남성" : "여성");
       const container = document.getElementById("sim-content");
 
-      const activeMutations = [];
-      GENE_DATABASE.forEach(gene => {
-        const lvl = currentSelectedLevels[gene.id];
-        if (lvl === "HETERO" || lvl === "HOMO") {
-          activeMutations.push({
-            gene,
-            level: lvl,
-            genotype: gene.levels[lvl].genotype
-          });
-        }
-      });
+      const entered = GENE_DATABASE.filter(gene => resultFor(gene));
+      const methylation = methylationEntries();
 
       let html = `
         <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4">
           <div class="flex items-center justify-between mb-1">
             <h4 class="font-bold text-indigo-950 text-base"></h4>
-            <span class="text-xs bg-indigo-600 text-white font-bold px-2.5 py-1 rounded-full">총 ${activeMutations.length}개 변이 감지</span>
+            <span class="text-xs bg-indigo-600 text-white font-bold px-2.5 py-1 rounded-full">변이 검사 ${entered.length}개 · 메틸화 ${methylation.length}개</span>
           </div>
-          <p class="text-xs text-indigo-800">본 시뮬레이션은 현재 설정된 변이 축을 분석해 핵심 질환 취약점과 대응 솔루션을 요약 제시합니다.</p>
+          <p class="text-xs text-indigo-800">입력한 유전자형과 메틸화 결과만 표시합니다. 결과 해석은 의료진과 상의하세요.</p>
         </div>
 
         <div>
           <h5 class="text-sm font-bold text-slate-900 mb-2 flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-            1. 감지된 변이 유전자 및 주요 리스크 요약
+            입력한 검사 항목과 결과
           </h5>
           <div class="overflow-x-auto border border-slate-200 rounded-xl">
             <table class="w-full text-left text-xs">
@@ -1054,73 +1144,37 @@
                 <tr>
                   <th class="p-2.5 font-bold">유전자명</th>
                   <th class="p-2.5 font-bold">검출형 (상태)</th>
-                  <th class="p-2.5 font-bold">주요 기능 및 리스크</th>
-                  <th class="p-2.5 font-bold">맞춤 핵심 대처법</th>
+                  <th class="p-2.5 font-bold">결과지 항목</th>
+                  <th class="p-2.5 font-bold">참고 사항</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
       `;
 
-      if (activeMutations.length === 0) {
-        html += `<tr><td colspan="4" class="p-4 text-center text-slate-400">감지된 변이 항목이 없습니다. (모두 정상 상태)</td></tr>`;
-      } else {
-        activeMutations.forEach(m => {
-          const isHomo = m.level === "HOMO";
-          const badge = isHomo 
-            ? `<span class="bg-rose-100 text-rose-800 px-1.5 py-0.5 rounded font-bold">${m.genotype} (동형/고위험)</span>`
-            : `<span class="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold">${m.genotype} (이형/주의)</span>`;
-          
-          html += `
-            <tr class="${isHomo ? 'bg-rose-50/30' : ''}">
-              <td class="p-2.5 font-bold text-slate-900">${m.gene.name}</td>
-              <td class="p-2.5">${badge}</td>
-              <td class="p-2.5 text-slate-600">${m.gene.desc}</td>
-              <td class="p-2.5 text-slate-800 font-medium">${getGeneRecommendation(m.gene.id)}</td>
-            </tr>
-          `;
-        });
+      if (!entered.length && !methylation.length) {
+        html += `<tr><td colspan="4" class="p-4 text-center text-slate-500">아직 입력한 검사 결과가 없습니다.</td></tr>`;
       }
-
-      html += `
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          <div class="p-4 rounded-xl border border-rose-200 bg-rose-50/50">
-            <h6 class="text-xs font-bold text-rose-900 mb-1">■ 소화기 점막 & 종양 방어 축</h6>
-            <p class="text-xs text-rose-800 leading-relaxed">
-              위장 건강과 관련된 검사 결과는 가족력과 헬리코박터균 감염 여부 등을 함께 고려해 해석합니다. 검진 시기는 의료진과 상의하세요.
-            </p>
-          </div>
-
-          <div class="p-4 rounded-xl border border-blue-200 bg-blue-50/50">
-            <h6 class="text-xs font-bold text-blue-900 mb-1">■ 혈압 & 혈관 내피 염증·순환 축</h6>
-            <p class="text-xs text-blue-800 leading-relaxed">
-              ACE, AGT, PLCL2, MTHFR 변이 조합은 혈관 수축과 호모시스테인 증가를 유발합니다. 저염 DASH 식단, 활성형 엽산(5-MTHF) 섭취가 언급됩니다.
-            </p>
-          </div>
-        </div>
-
-        <div class="p-4 rounded-xl border border-emerald-200 bg-emerald-50/50">
-          <h6 class="text-xs font-bold text-emerald-900 mb-2">■ 건강기능식품과 보장 확인</h6>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-emerald-900">
-            <div>
-              <p class="font-bold mb-1">● 필수 1티어 추천 영양제:</p>
-              <ul class="list-disc list-inside space-y-0.5 text-slate-700">
-                <li>포스파티딜세린 (APOE 치매 및 신경망 보호)</li>
-                <li>rTG 오메가-3 (혈관 내피 염증 및 지질 완화)</li>
-                <li>설포라판 / 매스틱검 (위 점막 결합 및 항염)</li>
-              </ul>
-            </div>
-            <div>
-              <p class="font-bold mb-1">관심 보장 확인</p>
-              <p>아래 보험사별 AI 상품 매칭에서 비교할 담보를 직접 선택하세요.</p>
-            </div>
-          </div>
-        </div>
-      `;
+      for (const gene of entered) {
+        const value = resultFor(gene);
+        html += `<tr>
+          <td class="p-2.5 font-bold text-slate-900">${gene.name}</td>
+          <td class="p-2.5">${value.genotype} (${resultLabel(gene, value)})</td>
+          <td class="p-2.5 text-slate-600">${reportSections(gene.id).join(", ")}</td>
+          <td class="p-2.5">${value.count ? getGeneRecommendation(gene.id) : "결과지 기준 변이 없음"}</td>
+        </tr>`;
+      }
+      for (const { id, code } of methylation) {
+        html += `<tr class="bg-teal-50">
+          <td class="p-2.5 font-bold">${id}</td><td class="p-2.5">${code}</td>
+          <td class="p-2.5">메틸화 검사</td><td class="p-2.5">변이 수와 별도로 기록</td>
+        </tr>`;
+      }
+      html += `</tbody></table></div></div>
+        <div class="p-4 rounded-xl border border-emerald-200 bg-emerald-50/50 text-xs text-emerald-950">
+          <p class="font-semibold mb-1">건강관리와 보장 확인</p>
+          <p>결과지에 표시된 질환명은 검사표의 구분입니다. 검진 시기와 영양제 복용은 의료진과 상의하세요.</p>
+          <p class="mt-1">보험사별 AI 상품 매칭에서 비교할 보장과 담보를 직접 선택할 수 있습니다.</p>
+        </div>`;
 
       container.innerHTML = html;
       container.querySelector("h4").textContent = `${name} 님 (${info}) 종합 유전자 분석 결과`;
@@ -1133,7 +1187,7 @@
         CDH1: "1년 주기 정밀 위내시경, 설포라판, 세포접착 보호",
         TP53: "직화·탄 음식 철저 배제, 금연, 셀레늄·CoQ10 항산화",
         P21: "전립선 관련 검진은 연령과 가족력을 고려해 의료진과 상담하세요.",
-        P53: "유방 관련 검진은 연령과 가족력을 고려해 의료진과 상담하세요.",
+        P53: "자궁암 검사표의 결과입니다. 검진 방법과 시기는 의료진과 상의하세요.",
         APC2: "식이섬유 섭취, 3~5년 주기 대장내시경 용종 절제",
         GSTP: "십자화과 채소, 조리 매연 회피, 글루타치온 보충",
         CYP1A1: "삶기·찌기 조리 전환, 간접흡연 차단, 항산화제",
@@ -1209,6 +1263,14 @@
 
     async function runAiAnalysis() {
       updatePrompt();
+      const mutationOnly = document.getElementById("opt-mutation-only").checked;
+      if (!methylationEntries().length && !GENE_DATABASE.some(gene => {
+        const result = resultFor(gene);
+        return result && (!mutationOnly || result.count > 0);
+      })) {
+        alert("분석에 포함할 결과가 없습니다. 검사값과 변이 항목만 추출하는 옵션을 확인하세요.");
+        return;
+      }
       const prompt = document.getElementById("prompt-output").value;
       const name = document.getElementById("user-name").value.trim() || "고객";
       const info = document.getElementById("user-info").value.trim();
@@ -1259,12 +1321,7 @@
 
     // ── 상담기록 저장/조회 (Supabase) ────────────────────────────
     function countMutations() {
-      let c = 0;
-      GENE_DATABASE.forEach(g => {
-        const lvl = currentSelectedLevels[g.id];
-        if (lvl === "HETERO" || lvl === "HOMO") c++;
-      });
-      return c;
+      return GENE_DATABASE.filter(gene => resultFor(gene)?.count > 0).length;
     }
 
     async function saveConsultation() {
@@ -1348,8 +1405,19 @@
         : /남성|남자/.test(rec.client_info || "") || (!/여성|여자/.test(rec.client_info || "") && "P21" in states);
       setGenderMode(male ? "MALE" : "FEMALE");
       for (const g of GENE_DATABASE) {
-        const level = states[g.id] || states[legacyIds[g.id]];
+        let level = states[g.id] || states[legacyIds[g.id]];
+        if (g.id === "APOE") {
+          if (level === "HOMO") level = "E4E4";
+          if (level === "NORMAL" || level === "HETERO") {
+            const notice = document.getElementById("legacy-apoe");
+            notice.textContent = "이전 기록의 APOE는 여러 조합을 한 단계로 저장했습니다. 원본에서 정확한 조합을 확인해 다시 선택하세요. 이전 기록의 정상 값에는 기본값이 포함될 수 있습니다.";
+            notice.hidden = false;
+          }
+        }
         if (Object.hasOwn(g.levels, level)) currentSelectedLevels[g.id] = level;
+      }
+      for (const id of methylationIds) {
+        if (methylationCodes.includes(states[id])) currentSelectedLevels[id] = states[id];
       }
       document.getElementById("user-name").value = rec.client_alias || "";
       document.getElementById("user-info").value = rec.client_info || "";
@@ -1570,13 +1638,13 @@
         document.querySelector('.filter-btn[data-category="ALL"]').click();
       });
 
-      // 3단계 버튼 클릭 위임
-      const geneContainer = document.getElementById("gene-cards-container");
-      if (geneContainer) {
-        geneContainer.addEventListener("click", e => {
+      // 유전자형과 메틸화 결과 선택
+      for (const id of ["gene-cards-container", "methylation-cards"]) {
+        document.getElementById(id).addEventListener("click", e => {
           const btn = e.target.closest(".level-btn");
           if (!btn) return;
-          updateGeneLevels({ [btn.dataset.id]: btn.dataset.level });
+          const { id, level } = btn.dataset;
+          updateGeneLevels({ [id]: currentSelectedLevels[id] === level ? null : level });
         });
       }
 
@@ -1640,7 +1708,7 @@
           const val = inputEl ? inputEl.value : "";
           const { count, skipped } = parseBatchInput(val);
           if (skipped.length || !count) {
-            const detail = skipped.length ? `${skipped.join(", ")} 항목은 반영되지 않았습니다.` : "입력 형식을 확인하세요.";
+            const detail = skipped.length ? `${skipped.slice(0, 8).join(", ")} 항목은 반영되지 않았습니다.` : "입력 형식을 확인하세요.";
             batchWarning.textContent = `${count}개 항목을 반영했습니다. ${detail} 검사 종류와 유전자형을 확인하세요.`;
             batchWarning.hidden = false;
             return;
@@ -1649,7 +1717,7 @@
           if (count > 0) {
             const toast = document.getElementById("copy-toast");
             if (toast) {
-              toast.textContent = `✓ ${count}개 항목 자동 파싱 완료!`;
+              toast.textContent = `✓ ${count}개 항목을 반영했습니다.`;
               toast.classList.remove("hidden");
               setTimeout(() => {
                 toast.classList.add("hidden");
@@ -1779,12 +1847,6 @@
       currentUser = await enterWorkspace();
       if (!currentUser) return;
       PRODUCTS_KEY = "insurance_products_v1:" + currentUser.user_id;
-      // 1. 모든 유전자 기본 NORMAL로 초기화
-      GENE_DATABASE.forEach(gene => {
-        currentSelectedLevels[gene.id] = "NORMAL";
-      });
-
-      // 2. UI 이벤트 리스너 연결
       setupEvents();
       loadAnalysisModel();
 
