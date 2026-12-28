@@ -70,7 +70,7 @@
       
       <div class="flex items-center gap-2">
         <!-- 남성 / 여성 검사 모드 토글 -->
-        <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-300 shadow-inner">
+        <div class="inline-flex whitespace-nowrap rounded-xl bg-slate-100 p-1 border border-slate-300 shadow-inner">
           <button id="btn-mode-female" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-white text-pink-600 shadow-sm">👩 여성</button>
           <button id="btn-mode-male" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:text-blue-700">👨 남성</button>
         </div>
@@ -175,13 +175,15 @@
         </div>
 
         <!-- 유전자 실시간 검색창 -->
-        <div class="mb-3">
-          <div class="relative">
-            <input type="text" id="gene-search-input" placeholder="유전자명, rs 번호 또는 설명 검색 (예: APOE, P53, 치매, 엽산, 위암...)" class="w-full text-xs px-3.5 py-2 pl-9 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition">
+        <div class="mb-3 flex gap-2">
+          <div class="relative flex-1 min-w-0">
+            <input type="search" id="gene-search-input" aria-label="유전자명, rs 번호 또는 설명 검색" class="w-full text-xs px-3.5 py-2 pl-9 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition">
             <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
             </svg>
           </div>
+          <button type="button" id="btn-panel-gene" aria-pressed="false" aria-controls="gene-cards-container"
+            class="shrink-0 text-xs font-bold px-3 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:border-indigo-400 aria-pressed:bg-indigo-600 aria-pressed:text-white"></button>
         </div>
 
         <!-- 실시간 집계 카드 -->
@@ -298,21 +300,10 @@
         <button id="btn-close-batch" class="text-slate-400 hover:text-slate-700 text-lg font-bold">✕</button>
       </div>
       <p class="text-xs text-slate-500 mb-3">
-        상담 메모나 검사지에 적힌 텍스트(예: <code class="bg-slate-100 text-slate-800 px-1 py-0.5 rounded">"IL-1B":TT CDH1:AA GSTP:+- ACE:ID MLH1:A</code> 등)를 그대로 붙여넣으시면 47개 검사항목의 3단계 상태가 자동 인식되어 적용됩니다.
+        검사 항목과 유전자형을 한 줄에 하나씩 붙여넣으세요. <strong id="batch-panel-gene"></strong>과 남녀 공통 항목인 <strong>TP53</strong>은 각각 입력하세요.
       </p>
-      <textarea id="batch-input" rows="8" placeholder="예시:
-IL1B : TT
-CDH1 : AA
-MLH1 : A
-TP53 : TT
-APC2 : TC
-GSTP : +-
-CYP1A1 : T
-APOE : E3E4
-ACE : ID
-PLCL2 : AG
-FABP2 : GA
-AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none mb-4 leading-relaxed"></textarea>
+      <textarea id="batch-input" rows="8" aria-labelledby="batch-modal-title" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none mb-4 leading-relaxed"></textarea>
+      <p id="batch-warning" role="alert" class="text-xs text-rose-700 mb-3" hidden></p>
       
       <div class="flex items-center justify-end gap-2">
         <button id="btn-batch-clear" class="px-3 py-2 text-xs text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg font-medium transition">지우기</button>
@@ -495,13 +486,21 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
 
     const legacyIds = { "IL-1B": "IL1B", "IL-1RN": "1L-1RN", "IL-17A": "1L-17A", MTHFR1: "MTFHR1" };
 
+    // 두 검사표 11쪽의 항목명과 대립유전자 표기를 그대로 유지한다.
+    // TP53은 두 표에 별도로 있으므로 P53의 별칭으로 처리하지 않는다.
+    const panelMarkers = {
+      MALE: marker("P21", "SA", "CANCER", "남성 검사 · 전립선암 검사표의 P21 항목"),
+      FEMALE: marker("P53", "GT", "CANCER", "여성 검사 · 유방암 검사표의 P53 항목")
+    };
+    const commonTP53 = marker("TP53", "GT", "CANCER", "남녀 공통 항목 · DNA 손상 반응과 세포 사멸 조절");
+
     const FEMALE_GENE_DATABASE = [
       marker("IL-1B", "CT", "CANCER", "인터루킨-1β / 위점막 과염증 및 헬리코박터 위암 감수성"),
       marker("IL-1RN", "LS", "DETOX", "IL-1 수용체 길항제 / 염증 종료 브레이크"),
       marker("IL-17A", "GA", "DETOX", "면역 염증 사이토카인 / 자가면역 및 만성 염증"),
       marker("CDH1", "GA", "CANCER", "E-Cadherin / 세포접착 유지, 미만성 위암·소엽성 유방암"),
       marker("MLH1", "AG", "CANCER", "DNA 불일치 복제 오류 복구(MMR) / 대장암·부인과암 (A정상/GG변이)"),
-      marker("TP53", "GT", "CANCER", "유전체의 수호자 / 손상 DNA 복구 및 암세포 사멸 유도 (TP53)"),
+      commonTP53,
       marker("APC2", "TC", "CANCER", "Wnt/β-catenin 신호 억제 / 대장 상피세포 비정상 증식 차단"),
       marker("ERBB2", "AG", "CANCER", "표피성장인자 수용체 / 유방·소화기암 진행 및 증식 촉진"),
       marker("K-RAS", "GA", "CANCER", "세포 분열 조절 스위치 / 대장·췌장·폐암 악성 증식"),
@@ -525,7 +524,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       marker("BRCA1", "CT", "CANCER", "게놈 안정성 유지 및 손상 복구 / 유방·난소암"),
       marker("BRAF", "TA", "CANCER", "MAPK 키나아제 신호 / 갑상선 유두암·대장암"),
       marker("PGR", "CA", "CANCER", "프로게스테론 수용체 단백질 / 부인과 조직 보호"),
-      marker("P53", "GT", "CANCER", "세포주기 조절 및 종양 억제 브레이크 인자 (검사지 P53 단독 항목)"),
+      panelMarkers.FEMALE,
       marker("FOXE1", "GA", "CANCER", "갑상선 전사인자 2 / 갑상선암 감수성"),
       marker("NKX2-1", "CT", "CANCER", "갑상선 및 폐 발달 전사인자 / 갑상선암"),
       marker("FLT-3", "AG", "CANCER", "조혈모세포 분화 키나아제 / 급성 골수성 백혈병"),
@@ -550,7 +549,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       marker("IL-17A", "GA", "DETOX", "전립선·호흡기 면역 염증 사이토카인"),
       marker("CDH1", "GA", "CANCER", "E-Cadherin / 상피세포 결합 유지, 미만성 위암·소화기암 침습 억제"),
       marker("MLH1", "AG", "CANCER", "DNA 불일치 복구 효소 / 대장암(린치 증후군) (A정상/GG변이)"),
-      marker("TP53", "GT", "CANCER", "유전체의 수호자 / 전신 암세포 사멸 유도 및 손상 복구 (TP53)"),
+      commonTP53,
       marker("APC2", "TC", "CANCER", "Wnt 신호 억제 / 남성 대장 상피세포 비정상 증식 차단"),
       marker("GSTP", "+-", "DETOX", "2상 해독 효소 / 전립선 조직 산화 스트레스 방어 및 폐·간 독소 배출"),
       marker("APC", "AG", "CANCER", "선종성 대장용종증 및 소화기 점막 종양 억제 브레이크"),
@@ -573,7 +572,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       marker("FOXE1", "GA", "CANCER", "갑상선 전사인자 / 갑상선 결절 및 유두암 감수성"),
       marker("NKX2-1", "CT", "CANCER", "폐 및 갑상선 발달 인자 / 호흡기·갑상선 종양 억제"),
       marker("FLT-3", "AG", "CANCER", "조혈모세포 분화 조절 / 급성 골수성 백혈병 감수성"),
-      marker("P21", "SA", "CANCER", "전립선암 검사 항목"),
+      panelMarkers.MALE,
       marker("DAB2IP", "AG", "CANCER", "전립선암 검사 항목"),
       marker("CYP1B1", "GA", "CANCER", "전립선암 검사 항목"),
       marker("EHBP1", "CT", "CANCER", "전립선암 검사 항목"),
@@ -596,6 +595,12 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
     let GENE_DATABASE = FEMALE_GENE_DATABASE;
     function getActiveDB() { return currentGenderMode === "MALE" ? MALE_GENE_DATABASE : FEMALE_GENE_DATABASE; }
 
+    function matchesGeneSearch(gene, term) {
+      const id = term.toUpperCase().replace(/-/g, "");
+      if (id === "P21" || id === "P53" || id === "TP53") return gene.id === id;
+      return [gene.id, gene.name, gene.desc, rsLabel(gene.id)].some(s => s.toLowerCase().includes(term));
+    }
+
     function renderGeneCards() {
       const container = document.getElementById("gene-cards-container");
       if (!container) return;
@@ -607,8 +612,14 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         const matchesCategory = currentFilterCategory === "ALL" || g.category === currentFilterCategory;
         if (!matchesCategory) return false;
         if (!term) return true;
-        return rsLabel(g.id).toLowerCase().includes(term) || g.name.toLowerCase().includes(term) || g.id.toLowerCase().includes(term) || g.desc.toLowerCase().includes(term);
+        return matchesGeneSearch(g, term);
       });
+
+      const panelGene = panelMarkers[currentGenderMode];
+      const shortcut = document.getElementById("btn-panel-gene");
+      const selected = filteredGenes.length === 1 && filteredGenes[0] === panelGene;
+      shortcut.setAttribute("aria-pressed", String(selected));
+      shortcut.title = selected ? "전체 항목 보기" : panelGene.id + "만 보기";
 
       let normalCount = 0;
       let heteroCount = 0;
@@ -629,11 +640,11 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       if (homoEl) homoEl.textContent = homoCount;
 
       if (filteredGenes.length === 0) {
-        container.innerHTML = `
-          <div class="p-8 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-            검색어와 일치하는 유전자 항목이 없습니다.
-          </div>
-        `;
+        const other = panelMarkers[currentGenderMode === "MALE" ? "FEMALE" : "MALE"];
+        const message = term.toUpperCase().replace(/-/g, "") === other.id
+          ? `선택한 검사에는 ${panelGene.id} 항목이 있습니다. TP53은 남녀 공통 항목입니다.`
+          : "검색어와 일치하는 유전자 항목이 없습니다.";
+        container.innerHTML = `<div class="p-8 text-center text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">${message}</div>`;
         return;
       }
 
@@ -731,6 +742,10 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       prompt += `\n[유전자 검사 항목 / 변이상태 (3단계 표준 분류)]\n`;
       prompt += geneEntries.length > 0 ? geneEntries.join("\n") : "감지된 변이 항목이 없습니다. (모두 정상 상태)";
       prompt += `\n\n`;
+      prompt += "검사 목록에 있는 항목명과 유전자형을 그대로 쓰고, 철자가 비슷해도 항목을 합치거나 줄여 쓰지 마세요. 목록에 없는 항목의 결과를 추가하지 마세요.\n";
+      if (!mutationOnly || currentSelectedLevels.TP53 !== "NORMAL") {
+        prompt += "남녀 공통 항목 TP53은 항상 TP53으로 표기하고 다른 항목의 유전자형이나 rs 번호를 연결하지 마세요.\n";
+      }
 
       if (references.length) {
         prompt += "[제공 자료의 유전자별 rsID 참고 목록]\n" + references.join("\n") + "\n";
@@ -742,7 +757,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       prompt += `   - 유전자명, 유전자형 및 변이 상태, 주요 생체 기능, 변이 시 신체적 반응/질환 리스크, 맞춤 대처 방안 정리.\n\n`;
       prompt += `2. **종합 리스크 평가 및 핵심 연계 메커니즘**\n`;
       prompt += `   - 단일 유전자가 아닌 상호 작용하는 축별로 묶어 심층 분석:\n`;
-      prompt += `     * 소화기 점막 및 전신 종양 억제 축 (CDH1, IL1B, TP53, APC2 등)\n`;
+      prompt += `     * 소화기 점막 및 전신 종양 억제 축\n`;
       prompt += `     * 해독 불균형 및 산화 스트레스 축 (CYP1A1, GSTP, GSTM1, CYP2E1 등)\n`;
       prompt += `     * 혈압 상승 및 혈관 내피 염증·경화 축 (ACE, AGT, PLCL2, HDAC9, MTHFR 등)\n`;
       prompt += `     * 식후 대사 스트레스 및 뇌신경계 취약 축 (APOE, FABP2, SLC30A8 등)\n\n`;
@@ -833,6 +848,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         if (nameEl) nameEl.value = "고객 M1";
         if (infoEl) infoEl.value = "50대 남성";
         if (noteEl) noteEl.value = "전립선 종양 억제 브레이크(PTEN) 및 미만성 위암·소화기 점막 취약 프로필";
+        currentSelectedLevels["P21"] = "HETERO";
         currentSelectedLevels["PTEN"] = "HOMO";   // 전립선암
         currentSelectedLevels["BRCA2"] = "HETERO"; // 전립선/췌장
         currentSelectedLevels["CDH1"] = "HETERO";
@@ -898,14 +914,14 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       if (currentGenderMode === "FEMALE") {
         if (titleLabel) titleLabel.textContent = "여성 맞춤 질환군 테스트 모델:";
         container.innerHTML = `
-          <button class="preset-btn px-2.5 py-1 text-xs bg-indigo-600 text-white font-bold rounded-lg border border-indigo-600 transition shadow-sm" data-preset="female_cancer">소화기·부인과 종양형 (CDH1/IL1B/TP53/BRCA2)</button>
+          <button class="preset-btn px-2.5 py-1 text-xs bg-indigo-600 text-white font-bold rounded-lg border border-indigo-600 transition shadow-sm" data-preset="female_cancer">소화기·부인과 종양형 (P53/CDH1/IL-1B/TP53)</button>
           <button class="preset-btn px-2.5 py-1 text-xs bg-white hover:bg-indigo-600 hover:text-white text-indigo-900 font-semibold rounded-lg border border-indigo-300 transition shadow-sm" data-preset="female_detox">해독 불균형·여성호르몬형 (CYP1A1/GSTM1/ESR)</button>
           <button class="preset-btn px-2.5 py-1 text-xs bg-white hover:bg-indigo-600 hover:text-white text-indigo-900 font-semibold rounded-lg border border-indigo-300 transition shadow-sm" data-preset="female_cardio">심뇌혈관·혈압 취약형 (ACE/MTHFR/PLCL2)</button>
           <button class="preset-btn px-2.5 py-1 text-xs bg-white hover:bg-indigo-600 hover:text-white text-indigo-900 font-semibold rounded-lg border border-indigo-300 transition shadow-sm" data-preset="female_metabolism">대사증후군·치매 관리형 (APOE/FABP2/SLC30A8)</button>`;
       } else {
         if (titleLabel) titleLabel.textContent = "남성 맞춤 질환군 테스트 모델:";
         container.innerHTML = `
-          <button class="preset-btn px-2.5 py-1 text-xs bg-blue-600 text-white font-bold rounded-lg border border-blue-600 transition shadow-sm" data-preset="male_prostate">전립선·소화기 종양 고위험형 (PTEN/BRCA2/TP53/CDH1)</button>
+          <button class="preset-btn px-2.5 py-1 text-xs bg-blue-600 text-white font-bold rounded-lg border border-blue-600 transition shadow-sm" data-preset="male_prostate">전립선·소화기 종양 고위험형 (P21/PTEN/BRCA2/CDH1)</button>
           <button class="preset-btn px-2.5 py-1 text-xs bg-white hover:bg-blue-600 hover:text-white text-blue-900 font-semibold rounded-lg border border-blue-300 transition shadow-sm" data-preset="male_cardio">남성 급성심근·뇌졸중형 (ACE/PHACTR1/NOS3/MTHFR)</button>
           <button class="preset-btn px-2.5 py-1 text-xs bg-white hover:bg-blue-600 hover:text-white text-blue-900 font-semibold rounded-lg border border-blue-300 transition shadow-sm" data-preset="male_detox">흡연·음주 간/폐 해독결손형 (CYP1A1/CYP2E1/GSTM1)</button>
           <button class="preset-btn px-2.5 py-1 text-xs bg-white hover:bg-blue-600 hover:text-white text-blue-900 font-semibold rounded-lg border border-blue-300 transition shadow-sm" data-preset="male_metabolism">지방간·당뇨·대사복합형 (FABP2/SLC30A8/ADIPOQ)</button>`;
@@ -926,61 +942,73 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
       const bf = document.getElementById("btn-mode-female");
       const bm = document.getElementById("btn-mode-male");
+      bf.setAttribute("aria-pressed", String(isFemale));
+      bm.setAttribute("aria-pressed", String(!isFemale));
       if (bf) bf.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 " + (isFemale ? "bg-white text-pink-600 shadow-sm" : "text-slate-600 hover:text-pink-600");
       if (bm) bm.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 " + (isFemale ? "text-slate-600 hover:text-blue-700" : "bg-white text-blue-600 shadow-sm");
-      const gb = document.getElementById("gender-badge");
-      if (gb) gb.className = "text-[10px] font-bold px-2 py-0.5 rounded-full border " + (isFemale ? "bg-pink-100 text-pink-700 border-pink-200" : "bg-blue-100 text-blue-700 border-blue-200");
-      set("gender-badge", isFemale ? "여성 검사 모드" : "남성 검사 모드");
-      set("prompt-gender-badge", isFemale ? "여성 리포트 모드" : "남성 리포트 모드");
-      set("section-title", `검사항목별 변이상태 체크 (${isFemale ? "여성" : "남성"} 검사 ${GENE_DATABASE.length}항목)`);
+      const sex = isFemale ? "여성" : "남성";
+      const focus = panelMarkers[mode];
+      const badge = "font-bold px-2 py-0.5 rounded-full border " + (isFemale ? "bg-pink-100 text-pink-700 border-pink-200" : "bg-blue-100 text-blue-700 border-blue-200");
+      document.getElementById("gender-badge").className = "text-[10px] " + badge;
+      document.getElementById("prompt-gender-badge").className = "text-xs " + badge;
+      set("gender-badge", `${sex} 검사 모드`);
+      set("prompt-gender-badge", `${sex} 리포트 모드`);
+      set("section-title", `검사항목별 변이상태 체크 (${sex} 검사 ${GENE_DATABASE.length}항목)`);
       set("opt-insurance-label", "관심 보장과 보험 공시 확인 방법");
-      set("batch-modal-title", `유전자 결과 텍스트 일괄 붙여넣기 (${isFemale ? "여성" : "남성"} 검사)`);
+      set("btn-panel-gene", `${sex} ${focus.id}`);
+      document.getElementById("gene-search-input").placeholder = `${focus.id}, APOE, rs 번호 등 검색`;
+      set("batch-modal-title", `유전자 결과 일괄 입력 (${sex} 검사 ${GENE_DATABASE.length}항목)`);
+      set("batch-panel-gene", focus.id);
+      document.getElementById("batch-input").placeholder = [
+        `${focus.id} : ${focus.levels.HETERO.genotype}`, "TP53 : TT", "IL-1B : TT",
+        "CDH1 : AA", "GSTP : +-", "APOE : E3E4", "ACE : ID"
+      ].join("\n");
+      document.getElementById("batch-warning").hidden = true;
       const note = document.getElementById("user-note");
       if (note.value === note.dataset.example) note.value = "";
       delete note.dataset.example;
       renderPresetButtons();
       const info = document.getElementById("user-info");
-      const sex = isFemale ? "여성" : "남성";
+      info.placeholder = `예시 30대 ${sex}`;
       info.value = info.value.replace(/남성|여성|남자|여자/g, sex) || sex;
       applyPreset(null);
     }
 
+    function updateGeneLevels(changes) {
+      // 새 입력으로 바뀐 뒤 이전 요청의 AI 결과가 저장되지 않도록 한다.
+      currentSelectedLevels = { ...currentSelectedLevels, ...changes };
+      lastAiResult = lastAiModel = "";
+      renderGeneCards();
+      updatePrompt();
+    }
+
     function parseBatchInput(text) {
-      if (!text || !text.trim()) return 0;
-      const lines = text.split(/[\n,;]+/);
-      let count = 0;
-
-      lines.forEach(line => {
-        const trimmed = line.trim();
-        if (!trimmed) return;
-
-        const match = trimmed.match(/([A-Za-z0-9\-_]+)\s*[:=\s]\s*([A-Za-z0-9\+\-\/]+)/);
-        if (!match) return;
-
-        let rawGene = match[1].toUpperCase().replace(/-/g, "");
-        let rawVal = match[2].toUpperCase();
-
-        rawGene = rawGene.replace(/^1L/, "IL");
-        const aliases = { GSTP1: "GSTP", MTHFR: "MTHFR1", MTFHR1: "MTHFR1", HER2: "ERBB2", ESR1: "ESR" };
+      const changes = {};
+      const skipped = new Set();
+      const aliases = { GSTP1: "GSTP", MTHFR: "MTHFR1", MTFHR1: "MTHFR1", HER2: "ERBB2", ESR1: "ESR" };
+      // PDF에서 복사한 "P21 S A"도 두 글자를 모두 읽는다. 줄을 넘어 합치지 않는다.
+      const entries = text.replace(/\b(T?P-?53|P-?21)(?:[ \t]*[:=][ \t]*|[ \t]+)([A-Z])[ \t]+([A-Z])\b/gi, "$1:$2$3");
+      for (const match of entries.matchAll(/([A-Za-z0-9_-]+)(?:[ \t]*[:=][ \t]*|[ \t]+)([A-Za-z0-9+\/-]+)/g)) {
+        const rawGene = match[1].toUpperCase().replace(/-/g, "").replace(/^1L/, "IL");
         const id = aliases[rawGene] || rawGene;
         const target = GENE_DATABASE.find(g => g.id.replace(/-/g, "").toUpperCase() === id);
-        if (!target) return;
-        const value = rawVal.replaceAll("/", "");
+        if (!target) {
+          if (id === "P21" || id === "P53") skipped.add(id);
+          continue;
+        }
+        const value = match[2].toUpperCase().replaceAll("/", "");
         const level = Object.keys(target.levels).find(key => {
           const codes = target.levels[key].genotype.split("/");
           return key === value || codes.includes(value)
             || (key === "NORMAL" && (value === "WILD" || value + value === codes[0]))
             || (key === "HETERO" && value.length === 2 && codes.includes(value[1] + value[0]));
         });
-        if (level) {
-          currentSelectedLevels[target.id] = level;
-          count++;
-        }
-      });
-
-      renderGeneCards();
-      updatePrompt();
-      return count;
+        if (level) changes[target.id] = level;
+        else if (target === panelMarkers[currentGenderMode] || target === commonTP53) skipped.add(target.id);
+      }
+      const count = Object.keys(changes).length;
+      if (count) updateGeneLevels(changes);
+      return { count, skipped: [...skipped] };
     }
 
     function setReportHeader(title, source) {
@@ -1063,7 +1091,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
           <div class="p-4 rounded-xl border border-rose-200 bg-rose-50/50">
             <h6 class="text-xs font-bold text-rose-900 mb-1">■ 소화기 점막 & 종양 방어 축</h6>
             <p class="text-xs text-rose-800 leading-relaxed">
-              CDH1, IL1B, TP53 변이 시 위 점막 과염증과 조직 결합 취약성이 겹쳐 만성 위염 및 미만성 위암 감수성이 커집니다. 헬리코박터균 제균과 1~2년 주기 정밀 내시경이 필수입니다.
+              위장 건강과 관련된 검사 결과는 가족력과 헬리코박터균 감염 여부 등을 함께 고려해 해석합니다. 검진 시기는 의료진과 상의하세요.
             </p>
           </div>
 
@@ -1104,7 +1132,8 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         "IL-1B": "헬리코박터균 제균, 자극적·탄 음식 제한, 매스틱검",
         CDH1: "1년 주기 정밀 위내시경, 설포라판, 세포접착 보호",
         TP53: "직화·탄 음식 철저 배제, 금연, 셀레늄·CoQ10 항산화",
-        P53: "암세포 사멸 브레이크 보호, 항산화 식단, 정기 암검진",
+        P21: "전립선 관련 검진은 연령과 가족력을 고려해 의료진과 상담하세요.",
+        P53: "유방 관련 검진은 연령과 가족력을 고려해 의료진과 상담하세요.",
         APC2: "식이섬유 섭취, 3~5년 주기 대장내시경 용종 절제",
         GSTP: "십자화과 채소, 조리 매연 회피, 글루타치온 보충",
         CYP1A1: "삶기·찌기 조리 전환, 간접흡연 차단, 항산화제",
@@ -1534,6 +1563,12 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
           renderGeneCards();
         });
       }
+      const shortcut = document.getElementById("btn-panel-gene");
+      shortcut.addEventListener("click", () => {
+        currentSearchTerm = shortcut.getAttribute("aria-pressed") === "true" ? "" : panelMarkers[currentGenderMode].id;
+        searchInput.value = currentSearchTerm;
+        document.querySelector('.filter-btn[data-category="ALL"]').click();
+      });
 
       // 3단계 버튼 클릭 위임
       const geneContainer = document.getElementById("gene-cards-container");
@@ -1541,9 +1576,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         geneContainer.addEventListener("click", e => {
           const btn = e.target.closest(".level-btn");
           if (!btn) return;
-          currentSelectedLevels[btn.dataset.id] = btn.dataset.level;
-          renderGeneCards();
-          updatePrompt();
+          updateGeneLevels({ [btn.dataset.id]: btn.dataset.level });
         });
       }
 
@@ -1572,14 +1605,7 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       // 초기화
       const resetBtn = document.getElementById("btn-reset-all");
       if (resetBtn) {
-        resetBtn.addEventListener("click", () => {
-          GENE_DATABASE.forEach(gene => { currentSelectedLevels[gene.id] = "NORMAL"; });
-          document.querySelectorAll(".preset-btn").forEach(b => {
-            b.className = "preset-btn px-2.5 py-1 text-xs bg-white hover:bg-indigo-600 hover:text-white text-indigo-900 font-semibold rounded-lg border border-indigo-300 transition shadow-sm";
-          });
-          renderGeneCards();
-          updatePrompt();
-        });
+        resetBtn.addEventListener("click", () => applyPreset(null));
       }
 
       // 일괄입력 모달 이벤트
@@ -1588,6 +1614,8 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
       const closeBatchBtn = document.getElementById("btn-close-batch");
       const clearBatchBtn = document.getElementById("btn-batch-clear");
       const applyBatchBtn = document.getElementById("btn-batch-apply");
+      const batchWarning = document.getElementById("batch-warning");
+      document.getElementById("batch-input").addEventListener("input", () => { batchWarning.hidden = true; });
 
       if (openBatchBtn && batchModal) {
         openBatchBtn.addEventListener("click", () => {
@@ -1603,13 +1631,20 @@ AGT : TC" class="w-full text-xs p-3 font-mono border border-slate-300 rounded-xl
         clearBatchBtn.addEventListener("click", () => {
           const inputEl = document.getElementById("batch-input");
           if (inputEl) inputEl.value = "";
+          batchWarning.hidden = true;
         });
       }
       if (applyBatchBtn && batchModal) {
         applyBatchBtn.addEventListener("click", () => {
           const inputEl = document.getElementById("batch-input");
           const val = inputEl ? inputEl.value : "";
-          const count = parseBatchInput(val);
+          const { count, skipped } = parseBatchInput(val);
+          if (skipped.length || !count) {
+            const detail = skipped.length ? `${skipped.join(", ")} 항목은 반영되지 않았습니다.` : "입력 형식을 확인하세요.";
+            batchWarning.textContent = `${count}개 항목을 반영했습니다. ${detail} 검사 종류와 유전자형을 확인하세요.`;
+            batchWarning.hidden = false;
+            return;
+          }
           batchModal.classList.add("hidden");
           if (count > 0) {
             const toast = document.getElementById("copy-toast");
