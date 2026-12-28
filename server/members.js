@@ -1,4 +1,5 @@
 import express from "express";
+import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 
 // A publishable key identifies the Supabase project. All data requests run as
@@ -136,8 +137,18 @@ export function mountMembers(app, { env = process.env, fetcher = fetch, director
   for (const file of ["login.css", "login.js", "manifest.webmanifest", "sw.js",
     "icons/icon-192.png", "icons/icon-512.png", "icons/icon-512-maskable.png",
     "insurance.css", "insurance-coverages.js", "insurance-advisor.js", "insurance-plan.js",
-    "insurance-match.js", "insurance.js", "members.js", "members.css", "config.js"]) {
+    "insurance-match.js", "insurance.js", "members.js", "members.css", "config.js",
+    "pdf-import.css", "pdf-import.js", "pdf-reader.mjs"]) {
     app.get("/" + file, (_req, res) => res.sendFile(file, { root: directory }));
+  }
+  // Local browser-only PDF rendering. No request handler accepts a PDF.
+  const pdfRoot = fileURLToPath(new URL("./node_modules/pdfjs-dist/", import.meta.url));
+  for (const file of ["pdf.min.mjs", "pdf.worker.min.mjs", "pdf.renderer.min.mjs"]) {
+    app.get("/pdfjs/" + file, (_req, res) => res.type("application/javascript")
+      .sendFile("legacy/build/" + file, { root: pdfRoot }));
+  }
+  for (const folder of ["cmaps", "standard_fonts", "wasm"]) {
+    app.use("/pdfjs/" + folder, express.static(pdfRoot + folder, { index: false, redirect: false }));
   }
   app.use(route(async (req, res, next) => {
     const token = sessionToken(req);

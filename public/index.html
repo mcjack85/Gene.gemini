@@ -24,6 +24,8 @@
   <script src="members.js"></script>
   <script src="insurance-coverages.js"></script>
   <link rel="stylesheet" href="insurance.css">
+  <link rel="stylesheet" href="pdf-import.css">
+  <script src="pdf-import.js" defer></script>
   <style>
     @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
     * { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
@@ -134,6 +136,22 @@
 
     <!-- 좌측: 유전자 3단계 선택 영역 (7~8 cols) -->
     <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-5">
+
+      <section id="pdf-import" aria-labelledby="pdf-title">
+        <div class="pdf-intro">
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 8V5a1 1 0 0 1 1-1h3m8 0h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m8 0h3a1 1 0 0 0 1-1v-3M2 12h20M9 8h6m-6 8h6"/>
+          </svg>
+          <div>
+            <h2 id="pdf-title">검사결과지 자동 입력</h2>
+            <p id="pdf-help">PDF를 선택하거나 여기에 놓으면 성별과 검사값이 자동으로 선택됩니다.</p>
+          </div>
+          <input type="file" id="pdf-file" accept=".pdf,application/pdf" hidden>
+          <button type="button" id="pdf-choose" aria-describedby="pdf-help pdf-privacy">PDF 불러오기</button>
+        </div>
+        <p id="pdf-privacy">원본·스캔 PDF 한 부 · 최대 40MB, 60쪽 · 기기에서만 판독</p>
+        <p id="pdf-status" role="status" hidden></p>
+      </section>
 
       <!-- 상담 고객 기본 정보 (익명 처리) -->
       <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
@@ -858,6 +876,7 @@
     }
 
     function applyPreset(presetKey) {
+      document.getElementById("pdf-status").hidden = true;
       currentSelectedLevels = {};
       lastAiResult = lastAiModel = "";
       document.getElementById("legacy-apoe").hidden = true;
@@ -1055,6 +1074,7 @@
     }
 
     function updateGeneLevels(changes) {
+      document.getElementById("pdf-status").hidden = true;
       // 새 입력으로 바뀐 뒤 이전 요청의 AI 결과가 저장되지 않도록 한다.
       currentSelectedLevels = { ...currentSelectedLevels, ...changes };
       for (const [id, value] of Object.entries(changes)) {
@@ -1869,6 +1889,19 @@
       });
     }
   </script>
+  <dialog id="pdf-dialog" aria-labelledby="pdf-heading" aria-describedby="pdf-message">
+    <header>
+      <h2 id="pdf-heading">검사결과지 읽는 중</h2>
+      <p id="pdf-message" role="status"></p>
+      <progress id="pdf-progress" aria-label="결과지 판독 진행률"></progress>
+      <p id="pdf-notice" hidden></p>
+    </header>
+    <div id="pdf-review" hidden></div>
+    <footer>
+      <button type="button" id="pdf-cancel" autofocus>취소</button>
+      <button type="button" id="pdf-apply" hidden>검사표에 적용</button>
+    </footer>
+  </dialog>
   <dialog id="match-dialog" aria-labelledby="match-title">
     <div class="ins-header"><h2 id="match-title">보험사별 AI 상품 매칭</h2><button type="button" id="match-close">닫기</button></div>
     <div class="ins-body">
